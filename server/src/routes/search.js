@@ -22,7 +22,7 @@ router.get('/', requireAuth, async (req, res) => {
       select: { id: true, membershipId: true, firstName: true, lastName: true, plotNumber: true, street: true },
       take: 6,
     });
-    add('member', people.map((p) => ({ id: p.id, title: `${p.firstName} ${p.lastName}`, subtitle: [p.membershipId, p.plotNumber && `Plot ${p.plotNumber}`, p.street].filter(Boolean).join(' · '), href: role === 'ADMIN' ? `/admin/residents/${p.id}` : `/gate?q=${encodeURIComponent(p.lastName)}` })));
+    add('member', people.map((p) => ({ id: p.id, title: `${p.firstName} ${p.lastName}`, subtitle: [p.membershipId, p.plotNumber && (/^plot\b/i.test(p.plotNumber.trim()) ? p.plotNumber.trim() : `Plot ${p.plotNumber.trim()}`), p.street].filter(Boolean).join(' · '), href: role === 'ADMIN' ? `/admin/residents/${p.id}` : `/gate?q=${encodeURIComponent(p.lastName)}` })));
   }
   if (['ADMIN', 'SECURITY', 'FACILITY_MANAGER'].includes(role)) {
     const units = await prisma.unit.findMany({ where: { OR: [{ label: ci(q) }, { block: { name: ci(q) } }] }, include: { block: true }, take: 6 });

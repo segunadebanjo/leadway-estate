@@ -35,3 +35,6 @@ export const fullName = (u) => (u ? `${u.firstName} ${u.lastName}` : '');
 
 export const METHOD = { CASH: 'Cash', BANK_TRANSFER: 'Bank transfer', POS: 'POS', PAYSTACK: 'Online (Paystack)', ACCOUNT_CREDIT: 'Account credit' };
 export const humanize = (s) => String(s || '').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+
+/** "Plot 8" from "8" or "Plot 8" (some plot numbers were entered with the word already). */
+export const plot = (n) => (n ? (/^plot\b/i.test(String(n).trim()) ? String(n).trim() : `Plot ${String(n).trim()}`) : '');

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
 import { Card, ErrorNote, Field, Listing, MemberPicker, Modal, PageHeader, Table, useFetch, useSubmit } from '../../components/ui.jsx';
-import { dateTime, fullName, humanize } from '../../format.js';
+import { dateTime, fullName, humanize, plot } from '../../format.js';
 
 export default function Broadcast() {
   const history = useFetch('/api/broadcasts');
@@ -91,7 +91,7 @@ function Receipts({ a, onClose }) {
               rowKey="key"
               empty="Everyone has read it."
               columns={[
-                { key: 'who', label: 'Member', render: (r) => <><strong>{fullName(r.user)}</strong><div className="muted small">{r.user.membershipId}{r.user.plotNumber ? ` · Plot ${r.user.plotNumber}` : ''}</div></> },
+                { key: 'who', label: 'Member', render: (r) => <><strong>{fullName(r.user)}</strong><div className="muted small">{r.user.membershipId}{r.user.plotNumber ? ` · ${plot(r.user.plotNumber)}` : ''}</div></> },
                 { key: 'read', label: 'Read', render: (r) => (r.readAt ? dateTime(r.readAt) : <span className="muted">Not yet</span>) },
               ]}
             />

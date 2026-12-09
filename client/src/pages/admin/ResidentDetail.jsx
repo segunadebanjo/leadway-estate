@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api.js';
 import { Badge, Card, ErrorNote, Field, Loading, Modal, Money, PageHeader, Stat, Table, Tabs, useFetch, useSubmit } from '../../components/ui.jsx';
-import { METHOD, date, dateTime, humanize, naira, toKobo } from '../../format.js';
+import { METHOD, date, dateTime, humanize, naira, toKobo, plot } from '../../format.js';
 import { CredentialsNote, MemberForm } from './Residents.jsx';
 import { StatementView } from '../resident/Statement.jsx';
 import { HouseholdPanel } from '../Household.jsx';
@@ -53,7 +53,7 @@ export default function ResidentDetail() {
     <>
       <PageHeader
         title={`${u.firstName} ${u.lastName}`}
-        subtitle={<>{u.membershipId} · {humanize(u.role)}{isMemberRole && ` · ${humanize(u.occupancyType)}`} · {[u.plotNumber && `Plot ${u.plotNumber}`, u.street].filter(Boolean).join(', ')} {!u.isActive && <Badge status="INACTIVE" label="Inactive" />}</>}
+        subtitle={<>{u.membershipId} · {humanize(u.role)}{isMemberRole && ` · ${humanize(u.occupancyType)}`} · {[u.plotNumber && plot(u.plotNumber), u.street].filter(Boolean).join(', ')} {!u.isActive && <Badge status="INACTIVE" label="Inactive" />}</>}
         actions={
           <>
             {isMemberRole && u.isActive && <Link className="btn" to={`/admin/receive-payment?member=${u.id}`}>Receive payment</Link>}

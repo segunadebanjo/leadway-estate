@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Card, ErrorNote, Field, PageHeader, useSubmit } from '../components/ui.jsx';
 import { ChangePasswordForm } from './Auth.jsx';
-import { humanize } from '../format.js';
+import { humanize, plot } from '../format.js';
 
 export default function Account() {
   const { user, refresh } = useAuth();
@@ -25,7 +25,7 @@ export default function Account() {
             <dt>Membership ID</dt><dd><strong>{user.membershipId}</strong></dd>
             <dt>Email</dt><dd>{user.email}</dd>
             <dt>Role</dt><dd>{humanize(user.role)}</dd>
-            {['RESIDENT', 'LANDLORD'].includes(user.role) && (<><dt>Occupancy</dt><dd>{humanize(user.occupancyType)}</dd><dt>Address</dt><dd>{[user.plotNumber && `Plot ${user.plotNumber}`, user.street].filter(Boolean).join(', ') || '—'}</dd></>)}
+            {['RESIDENT', 'LANDLORD'].includes(user.role) && (<><dt>Occupancy</dt><dd>{humanize(user.occupancyType)}</dd><dt>Address</dt><dd>{[user.plotNumber && plot(user.plotNumber), user.street].filter(Boolean).join(', ') || '—'}</dd></>)}
           </dl>
           <form onSubmit={run} style={{ marginTop: 18 }}>
             <ErrorNote error={error} />

@@ -129,3 +129,25 @@ test('manual credit adjustment is applied to open bills', async () => {
   assert.equal((await ctx.adminAgent.post(`/api/residents/${u.id}/credit-adjustment`, { amount: -1, note: 'x' })).status, 400, 'credit cannot go negative');
   await assertLedgerConsistent(assert);
 });
+
+test('a receipt can be emailed again to its member: by an admin or the member; not someone else, not a reversed one, not twice a minute', async () => {
+  await invoiceFor(u.id, 500_000);
+  const p = (await receive({ userId: u.id, amount: 500_000 })).body.payment;
+  const before = outbox.email.length;
+  const r = await ctx.adminAgent.post(`/api/payments/${p.id}/email`, {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.to, u.email);
+  assert.equal(outbox.email.length, before + 1);
+  assert.equal(outbox.email.at(-1).to, u.email, 'always the member on file');
+  assert.match(outbox.email.at(-1).subject, new RegExp(p.receiptNo));
+  assert.ok(await prisma.auditLog.findFirst({ where: { action: 'payment.email', entityId: String(p.id) } }), 'audited');
+  assert.equal((await ctx.adminAgent.post(`/api/payments/${p.id}/email`, {})).status, 429, 'not twice within a minute');
+
+  const mine = await login(u);
+  assert.equal((await mine.post(`/api/payments/${p.id}/email`, {})).status, 200, 'the member can send their own');
+  assert.equal((await (await login(ctx.residents[1])).post(`/api/payments/${p.id}/email`, {})).status, 404);
+
+  const q = (await receive({ userId: u.id, amount: 100_000 })).body.payment;
+  await ctx.adminAgent.post(`/api/payments/${q.id}/reverse`, { reason: 'Cheque bounced' });
+  assert.equal((await ctx.adminAgent.post(`/api/payments/${q.id}/email`, {})).status, 409);
+});

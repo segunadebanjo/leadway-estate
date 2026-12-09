@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { dateOnly, isoDate, monthName, toIso, todayIso } from '../lib/dates.js';
 import { formatNaira, invoiceBalance, sum } from '../lib/money.js';
-import { runLimited, sendEmail } from '../lib/messaging.js';
+import { escapeHtml, runLimited, sendEmail } from '../lib/messaging.js';
 import { applyCredit, reduceBillTx } from './ledger.js';
 import { memberRole } from '../lib/roles.js';
 
@@ -280,4 +280,38 @@ export async function voidNote(id, reason, actorId = null) {
     const updated = await tx.debitNote.update({ where: { id }, data: { status: 'VOID', voidReason: reason } });
     return { ...updated, released };
   });
+}
+
+/** Sends a debit note to the member's email on file. Returns { sent, to }. */
+export async function emailDebitNote(noteId) {
+  const n = await getNote(noteId);
+  const link = `${config.appUrl}/debit-notes/${n.id}`;
+  const due = toIso(n.dueDate);
+  const text = [
+    `Dear ${n.user.firstName},`,
+    '',
+    `Here is your debit note ${n.noteNo} for ${n.year}.`,
+    '',
+    `Total: ${formatNaira(n.amount)}`,
+    `Paid so far: ${formatNaira(n.paid)}`,
+    `Balance: ${formatNaira(n.balance)}${n.balance > 0 ? `, due by ${due}` : ''}`,
+    n.message ? `\n${n.message}\n` : '',
+    `See or print it, and pay online: ${link}`,
+    '',
+    config.estateName,
+  ].join('\n');
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px">
+<h2 style="color:#0f5132">${escapeHtml(config.estateName)} – Debit note ${escapeHtml(n.noteNo)}</h2>
+<p>Dear ${escapeHtml(n.user.firstName)},</p>
+<p>Here is your debit note for ${n.year}.</p>
+<table style="border-collapse:collapse;border:1px solid #ddd">
+<tr><td style="padding:4px 8px">Total</td><td style="padding:4px 8px;text-align:right"><b>${formatNaira(n.amount)}</b></td></tr>
+<tr><td style="padding:4px 8px">Paid so far</td><td style="padding:4px 8px;text-align:right">${formatNaira(n.paid)}</td></tr>
+<tr><td style="padding:4px 8px">Balance</td><td style="padding:4px 8px;text-align:right"><b>${formatNaira(n.balance)}</b></td></tr>
+</table>
+${n.balance > 0 ? `<p>Due by ${due}.</p>` : ''}${n.message ? `<p>${escapeHtml(n.message)}</p>` : ''}
+<p><a href="${link}">See, print or pay your debit note</a></p>
+<p style="color:#666">${escapeHtml(config.estateName)}</p></div>`;
+  const to = n.user.email;
+  return { sent: await sendEmail({ to, subject: `${config.estateName}: debit note ${n.noteNo} for ${n.year}`, text, html }), to };
 }

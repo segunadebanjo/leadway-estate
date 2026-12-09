@@ -24,7 +24,7 @@ import {
   useUrlState,
   useCreateIntent,
 } from '../../components/ui.jsx';
-import { dateTime, fullName } from '../../format.js';
+import { dateTime, fullName, plot } from '../../format.js';
 import { unitName } from '../../unit.jsx';
 
 const KIND = { GUEST: 'Guest', DELIVERY: 'Delivery', ARTISAN: 'Artisan', STAFF: 'Domestic staff' };
@@ -40,7 +40,7 @@ const ENTRY_TEXT = {
   OUTSIDE_HOURS: 'Outside the hours on this pass.',
 };
 const OVERRIDABLE = ['EXPIRED', 'NOT_YET_VALID', 'WRONG_DAY', 'OUTSIDE_HOURS'];
-const where = (h) => `Plot ${h.plotNumber || '—'}${h.street ? `, ${h.street}` : ''}`;
+const where = (h) => `${plot(h.plotNumber || '—')}${h.street ? `, ${h.street}` : ''}`;
 
 export default function Gate() {
   const [f, set] = useUrlState({ tab: 'visitors', scope: 'today', kind: '', q: '', overrides: '', page: 1 });

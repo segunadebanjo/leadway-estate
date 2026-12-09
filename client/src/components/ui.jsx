@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api.js';
-import { naira, humanize } from '../format.js';
+import { naira, humanize, plot } from '../format.js';
 import { Icon } from './icons.jsx';
 
 /** Load `url` and keep { data, error, loading, reload }. A null url loads nothing. */
@@ -443,7 +443,7 @@ export function MemberPicker({ value, onChange, placeholder = 'Search name, LWE-
           </strong>{' '}
           <span className="muted">
             {value.membershipId}
-            {value.plotNumber ? ` · Plot ${value.plotNumber}` : ''}
+            {value.plotNumber ? ` · ${plot(value.plotNumber)}` : ''}
           </span>
           {!value.isActive && <Badge status="INACTIVE" label="Inactive" />}
         </div>
@@ -467,7 +467,7 @@ export function MemberPicker({ value, onChange, placeholder = 'Search name, LWE-
                   </strong>{' '}
                   <span className="muted">
                     {r.membershipId}
-                    {r.plotNumber ? ` · Plot ${r.plotNumber}` : ''}
+                    {r.plotNumber ? ` · ${plot(r.plotNumber)}` : ''}
                   </span>
                 </span>
                 <span className={r.outstanding > 0 ? 'text-bad num' : 'muted num'}>{r.outstanding > 0 ? `owes ${naira(r.outstanding)}` : 'nothing owed'}</span>
@@ -591,5 +591,36 @@ export function GreetingBanner({ name, context, badge, actions }) {
       </div>
       {actions && <div className="greeting-actions">{actions}</div>}
     </section>
+  );
+}
+
+/**
+ * Sends a receipt or debit note to the member's email on file (the server picks the
+ * address). `url` is the document's POST …/email endpoint; `email` is shown to confirm.
+ */
+export function EmailDocButton({ url, email, forMember, label = 'document' }) {
+  const [state, setState] = useState({ busy: false, sent: null, error: null });
+  const send = async () => {
+    if (forMember && !confirm(`Email this ${label} to ${email}?`)) return;
+    setState({ busy: true, sent: null, error: null });
+    try {
+      const r = await api.post(url, {});
+      setState({ busy: false, sent: r.to, error: null });
+    } catch (error) {
+      setState({ busy: false, sent: null, error });
+    }
+  };
+  return (
+    <>
+      <button className="btn btn-ghost" onClick={send} disabled={state.busy || !email} title={email ? `Sends to ${email}` : 'No email address on file'}>
+        <Icon name="mail" size={17} /> {state.busy ? 'Sending…' : forMember ? 'Email to member' : 'Email me a copy'}
+      </button>
+      <Flash message={state.sent && `Sent to ${state.sent}.`} onDone={() => setState((s) => ({ ...s, sent: null }))} />
+      {state.error && (
+        <div className="email-doc-error">
+          <ErrorNote error={state.error} />
+        </div>
+      )}
+    </>
   );
 }
