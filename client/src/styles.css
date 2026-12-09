@@ -191,6 +191,29 @@ h3 { font-size: .95rem; margin: 0 0 6px; }
 .main { padding: 28px 32px 64px; max-width: 1440px; width: 100%; min-width: 0; margin: 0 auto; }
 .bottom-nav { display: none; }
 
+/* ---- Dashboard greeting banner ---- */
+.greeting {
+  position: relative; overflow: hidden; color: #fff; border-radius: 22px; padding: 40px 44px 36px; margin-bottom: 24px;
+  background: radial-gradient(120% 140% at 100% 0%, #2a8a63 0%, transparent 55%), linear-gradient(135deg, var(--green-700) 0%, #136247 55%, #1d7a55 100%);
+}
+.greeting::after { content: ''; position: absolute; right: -80px; bottom: -120px; width: 360px; height: 360px; border-radius: 50%; background: rgba(255, 255, 255, .05); pointer-events: none; }
+.greeting-date { font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+.greeting-title { font-size: clamp(1.7rem, 3.6vw, 2.8rem); line-height: 1.12; letter-spacing: -.02em; margin: 10px 0 12px; color: #fff; overflow-wrap: anywhere; }
+.greeting-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; opacity: .92; }
+.greeting-meta > span:not(.greeting-badge):not(:last-of-type)::after { content: '·'; margin-left: 12px; opacity: .7; }
+.greeting-badge { border: 1px solid rgba(255, 255, 255, .45); border-radius: 999px; padding: 2px 12px; font-weight: 600; font-size: .86rem; background: rgba(255, 255, 255, .08); }
+.greeting-actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.greeting-actions .btn { height: 46px; padding: 0 20px; border-radius: 12px; font-weight: 600; }
+.greeting-actions .btn-light { background: #fff; color: var(--green-700); border: 1px solid #fff; }
+.greeting-actions .btn-light:hover { background: var(--green-50); }
+.greeting-actions .btn-glass { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid rgba(255, 255, 255, .4); }
+.greeting-actions .btn-glass:hover { background: rgba(255, 255, 255, .18); }
+.greeting-actions .btn:disabled { opacity: .7; }
+@media (max-width: 640px) {
+  .greeting { padding: 26px 20px 22px; border-radius: 16px; }
+  .greeting-actions { justify-content: stretch; }
+  .greeting-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
 .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
 .page-header p { margin: 4px 0 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

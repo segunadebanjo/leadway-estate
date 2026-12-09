@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
-import { Card, ErrorNote, Flash, Loading, Money, PageHeader, Stat, Table, useFetch, useSubmit } from '../../components/ui.jsx';
+import { Card, ErrorNote, Flash, GreetingBanner, Loading, Money, Stat, Table, useFetch, useSubmit } from '../../components/ui.jsx';
+import { useAuth } from '../../auth.jsx';
 import { METHOD, dateTime, fullName, naira } from '../../format.js';
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const month = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', month: 'long', year: 'numeric' }).format(new Date());
   const { data: d, error, reload } = useFetch('/api/admin/dashboard');
   const [flash, setFlash] = useState(null);
   const sample = useFetch('/api/admin/sample-data');
@@ -23,13 +26,16 @@ export default function Dashboard() {
   });
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        subtitle="Leadway Estate at a glance"
+      <GreetingBanner
+        name={user?.firstName}
+        context={['Leadway Estate at a glance', month]}
+        badge="Estate admin"
         actions={
           <>
-            <Link className="btn" to="/admin/receive-payment">Receive payment</Link>
-            <button className="btn btn-ghost" onClick={billing.run} disabled={billing.busy} title="Creates this period's invoices for anyone not yet billed. Safe to run any time.">
+            <Link className="btn btn-light" to="/admin/receive-payment">
+              + Receive payment
+            </Link>
+            <button className="btn btn-glass" onClick={billing.run} disabled={billing.busy} title="Creates this period's invoices for anyone not yet billed. Safe to run any time.">
               {billing.busy ? 'Running…' : 'Run billing now'}
             </button>
           </>
