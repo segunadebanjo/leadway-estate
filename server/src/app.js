@@ -24,6 +24,12 @@ import { router as planRoutes } from './routes/plans.js';
 import { router as debitNoteRoutes } from './routes/debitNotes.js';
 import { router as householdRoutes } from './routes/household.js';
 import { router as communityRoutes } from './routes/community.js';
+import { router as unitRoutes } from './routes/units.js';
+import { router as workOrderRoutes } from './routes/workOrders.js';
+import { router as amenityRoutes } from './routes/amenities.js';
+import { router as securityRoutes } from './routes/security.js';
+import { router as utilityRoutes } from './routes/utilities.js';
+import { router as searchRoutes } from './routes/search.js';
 
 export function createApp() {
   const app = express();
@@ -79,6 +85,12 @@ export function createApp() {
   api.use('/debit-notes', debitNoteRoutes); // each route guards itself
   api.use('/household', householdRoutes);
   api.use('/community', communityRoutes);
+  api.use('/units', unitRoutes); // each route guards itself
+  api.use('/work-orders', workOrderRoutes);
+  api.use('/amenities', amenityRoutes);
+  api.use('/security', securityRoutes);
+  api.use('/utilities', requireAdmin, utilityRoutes);
+  api.use('/search', searchRoutes);
   api.use('/broadcasts', requireAdmin, broadcastRoutes);
   api.use('/assets', requireAdmin, assetRoutes);
   api.use('/reports', requireAdmin, reportRoutes);
@@ -98,6 +110,7 @@ export function createApp() {
       const status = err.status || 500;
       return res.status(status).json({ error: err.message, ...(err.details ? { details: err.details } : {}) });
     }
+    if (err.name === 'MulterError') return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'That file is too large' : 'Upload refused: ' + err.message });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON' });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large' });
     console.error(`[error] ${req.method} ${req.originalUrl}`, err);

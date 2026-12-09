@@ -8,6 +8,7 @@ import { createInvoice, runBilling } from '../services/billing.js';
 import { reduceBill } from '../services/ledger.js';
 import { MAX_AMOUNT } from '../lib/money.js';
 import { memberSearch } from './residents.js';
+import { memberRole } from '../lib/roles.js';
 
 // Admin: fee types, invoices, billing.
 export const router = Router();
@@ -23,6 +24,7 @@ const feeTypeBody = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,40}$/, 'use letters, digits and _').optional(),
   amount: kobo,
   frequency: z.enum(['MONTHLY', 'ANNUAL', 'ONE_OFF']),
+  category: z.enum(['DUES', 'SECURITY', 'WASTE', 'WATER', 'POWER', 'AMENITY', 'OTHER']).default('DUES'),
   description: optionalText(300),
   isActive: z.boolean().default(true),
 });
@@ -42,7 +44,8 @@ router.post('/fee-types', async (req, res) => {
 
 router.patch('/fee-types/:id', async (req, res) => {
   const ftId = parse(id, req.params.id);
-  const body = parse(feeTypeBody.omit({ code: true, frequency: true }).partial(), req.body);
+  const raw = parse(feeTypeBody.omit({ code: true, frequency: true }).partial(), req.body);
+  const body = Object.fromEntries(Object.entries(raw).filter(([k]) => k in req.body)); // no defaults on edit
   const before = await prisma.feeType.findUnique({ where: { id: ftId } });
   if (!before) throw notFound('Fee type not found');
   const row = await prisma.feeType.update({ where: { id: ftId }, data: body });
@@ -108,7 +111,7 @@ router.post('/invoices/assign', async (req, res) => {
   const feeType = await prisma.feeType.findUnique({ where: { id: body.feeTypeId } });
   if (!feeType || !feeType.isActive) throw badRequest('Choose an active fee type');
   const members = await prisma.user.findMany({
-    where: { role: 'RESIDENT', isActive: true, ...(body.allActive ? {} : { id: { in: body.userIds } }) },
+    where: { role: memberRole, isActive: true, ...(body.allActive ? {} : { id: { in: body.userIds } }) },
     select: { id: true },
   });
   if (!members.length) throw badRequest('None of the chosen members is an active resident');

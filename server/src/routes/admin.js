@@ -9,6 +9,7 @@ import { parse, paging, pageQuery, z, id, kobo, text, optionalText, isoDate } fr
 import { sendEmail } from '../lib/messaging.js';
 import { config } from '../config.js';
 import { removeSampleData, sampleDataSummary } from '../services/sampleData.js';
+import { memberRole } from '../lib/roles.js';
 
 // Admin: dashboard, service requests, expenses, audit log.
 export const router = Router();
@@ -22,9 +23,9 @@ router.get('/dashboard', async (_req, res) => {
   const notCredit = { status: 'COMPLETED', method: { not: 'ACCOUNT_CREDIT' } };
   const [residents, owners, inactive, billedMonth, collectedMonth, open, overdue, expensesMonth, lowStock, openRequests, onsite, recentPayments, collectedYear] =
     await Promise.all([
-      prisma.user.count({ where: { role: 'RESIDENT', isActive: true } }),
-      prisma.user.count({ where: { role: 'RESIDENT', isActive: true, occupancyType: 'OWNER' } }),
-      prisma.user.count({ where: { role: 'RESIDENT', isActive: false } }),
+      prisma.user.count({ where: { role: memberRole, isActive: true } }),
+      prisma.user.count({ where: { role: memberRole, isActive: true, occupancyType: 'OWNER' } }),
+      prisma.user.count({ where: { role: memberRole, isActive: false } }),
       prisma.invoice.aggregate({ where: { status: { not: 'VOID' }, createdAt: { gte: monthStart } }, _sum: { amount: true } }),
       prisma.payment.aggregate({ where: { ...notCredit, paidAt: { gte: monthStart } }, _sum: { amount: true }, _count: true }),
       prisma.invoice.aggregate({ where: { status: { in: ['UNPAID', 'PARTIAL'] } }, _sum: { amount: true, amountPaid: true }, _count: true }),
@@ -41,7 +42,7 @@ router.get('/dashboard', async (_req, res) => {
       }),
       prisma.payment.aggregate({ where: { ...notCredit, paidAt: { gte: dateOnly(`${today.slice(0, 4)}-01-01`) } }, _sum: { amount: true } }),
     ]);
-  const creditHeld = await prisma.user.aggregate({ where: { role: 'RESIDENT' }, _sum: { creditBalance: true } });
+  const creditHeld = await prisma.user.aggregate({ where: { role: memberRole }, _sum: { creditBalance: true } });
   const debtors = await prisma.invoice.groupBy({ by: ['userId'], where: { status: { in: ['UNPAID', 'PARTIAL'] }, dueDate: { lt: todayDate } } });
   res.json({
     residents: { active: residents, owners, tenants: residents - owners, inactive },

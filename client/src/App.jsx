@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from './auth.jsx';
-import { api } from './api.js';
-import { Loading } from './components/ui.jsx';
+import { api, qs } from './api.js';
+import { Loading, useDebounced } from './components/ui.jsx';
+import { Icon } from './components/icons.jsx';
+import { unitName, useUnit } from './unit.jsx';
 import { Login, ForgotPassword, ResetPassword, ChangePassword } from './pages/Auth.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Notifications from './pages/Notifications.jsx';
@@ -17,12 +19,10 @@ import Expenses from './pages/admin/Expenses.jsx';
 import Assets from './pages/admin/Assets.jsx';
 import Reports from './pages/admin/Reports.jsx';
 import Broadcast from './pages/admin/Broadcast.jsx';
-import Requests from './pages/admin/Requests.jsx';
 import AuditLog from './pages/admin/AuditLog.jsx';
 import Home from './pages/resident/Home.jsx';
 import MyPayments from './pages/resident/MyPayments.jsx';
 import Statement from './pages/resident/Statement.jsx';
-import MyRequests from './pages/resident/MyRequests.jsx';
 import MyVisitors from './pages/resident/MyVisitors.jsx';
 import PayCallback from './pages/resident/PayCallback.jsx';
 import Gate from './pages/security/Gate.jsx';
@@ -31,53 +31,65 @@ import Plans from './pages/admin/Plans.jsx';
 import Settings from './pages/admin/Settings.jsx';
 import Community from './pages/Community.jsx';
 import Household from './pages/Household.jsx';
+import Units from './pages/Units.jsx';
+import MyHome from './pages/resident/MyHome.jsx';
+import WorkOrders from './pages/WorkOrders.jsx';
+import Amenities from './pages/Amenities.jsx';
+import Incidents from './pages/Incidents.jsx';
+import Handovers from './pages/Handovers.jsx';
+import Contacts from './pages/Contacts.jsx';
+import Utilities from './pages/admin/Utilities.jsx';
 import { DebitNoteView, DebitNotesAdmin, MyDebitNotes } from './pages/DebitNotes.jsx';
 
-const NAV = {
-  ADMIN: [
-    { section: 'Overview' },
-    { to: '/admin', label: 'Dashboard', end: true },
-    { section: 'Members & money' },
-    { to: '/admin/residents', label: 'Residents' },
-    { to: '/admin/receive-payment', label: 'Receive Payment' },
-    { to: '/admin/debit-notes', label: 'Debit notes' },
-    { to: '/admin/ledger', label: 'Ledger' },
-    { to: '/admin/expenses', label: 'Expenses' },
-    { to: '/admin/reminders', label: 'Reminders' },
-    { to: '/admin/plans', label: 'Payment plans' },
-    { to: '/admin/reports', label: 'Reports' },
-    { section: 'Estate' },
-    { to: '/admin/requests', label: 'Requests', count: 'requests' },
-    { to: '/gate', label: 'Gate & Visitors' },
-    { to: '/admin/assets', label: 'Assets' },
-    { to: '/documents', label: 'Documents' },
-    { to: '/community', label: 'Meetings & polls' },
-    { to: '/admin/broadcast', label: 'Broadcast' },
-    { to: '/admin/settings', label: 'Settings' },
-    { to: '/admin/audit', label: 'Audit log' },
-    { section: 'Me' },
-    { to: '/notifications', label: 'Notifications', count: 'notifications' },
-    { to: '/account', label: 'My account' },
-  ],
-  RESIDENT: [
-    { to: '/', label: 'My account summary', end: true },
-    { to: '/payments', label: 'Payments & receipts' },
-    { to: '/debit-notes', label: 'Debit notes' },
-    { to: '/statement', label: 'Statement of account' },
-    { to: '/visitors', label: 'Visitor passes' },
-    { to: '/household', label: 'My household' },
-    { to: '/community', label: 'Polls & meetings' },
-    { to: '/requests', label: 'Requests' },
-    { to: '/documents', label: 'Documents' },
-    { to: '/notifications', label: 'Notifications', count: 'notifications' },
-    { to: '/account', label: 'Account' },
-  ],
-  SECURITY: [
-    { to: '/gate', label: 'Gate' },
-    { to: '/notifications', label: 'Notifications', count: 'notifications' },
-    { to: '/account', label: 'Account' },
-  ],
+const M = ['RESIDENT', 'LANDLORD'];
+const STAFF = ['ADMIN', 'FACILITY_MANAGER', 'SECURITY'];
+
+// One menu for everyone; each item says which roles see it. `mobile` items fill the phone bottom bar.
+const NAV = [
+  { section: 'Overview', roles: ['ADMIN'] },
+  { to: '/admin', label: 'Dashboard', icon: 'chart', end: true, roles: ['ADMIN'], mobile: true },
+  { to: '/', label: 'Summary', icon: 'home', end: true, roles: M, mobile: true },
+  { to: '/my-home', label: 'My home', icon: 'building', roles: M },
+  { section: 'Money', roles: ['ADMIN', ...M] },
+  { to: '/payments', label: 'Payments & receipts', short: 'Payments', icon: 'wallet', roles: M, mobile: true },
+  { to: '/debit-notes', label: 'Debit notes', icon: 'file', roles: M },
+  { to: '/statement', label: 'Statement', icon: 'receipt', roles: M },
+  { to: '/admin/residents', label: 'Residents', icon: 'users', roles: ['ADMIN'], mobile: true },
+  { to: '/admin/receive-payment', label: 'Receive payment', icon: 'card', roles: ['ADMIN'] },
+  { to: '/admin/debit-notes', label: 'Debit notes', icon: 'file', roles: ['ADMIN'] },
+  { to: '/admin/utilities', label: 'Utility billing', icon: 'bolt', roles: ['ADMIN'] },
+  { to: '/admin/ledger', label: 'Ledger', icon: 'list', roles: ['ADMIN'] },
+  { to: '/admin/expenses', label: 'Expenses', icon: 'receipt', roles: ['ADMIN'] },
+  { to: '/admin/reminders', label: 'Reminders', icon: 'clock', roles: ['ADMIN'] },
+  { to: '/admin/plans', label: 'Payment plans', icon: 'calendar', roles: ['ADMIN'] },
+  { to: '/admin/reports', label: 'Reports', icon: 'chart', roles: ['ADMIN'] },
+  { section: 'Estate', roles: ['ADMIN', 'FACILITY_MANAGER', ...M] },
+  { to: '/units', label: 'Units & occupancy', icon: 'building', roles: STAFF },
+  { to: '/work-orders', label: 'Work orders', short: 'Repairs', icon: 'wrench', count: 'work', roles: ['ADMIN', 'FACILITY_MANAGER', ...M], mobile: true },
+  { to: '/amenities', label: 'Amenities', icon: 'calendar', roles: ['ADMIN', 'FACILITY_MANAGER', ...M] },
+  { to: '/admin/assets', label: 'Assets', icon: 'box', roles: ['ADMIN'] },
+  { section: 'Security', roles: ['ADMIN', 'SECURITY', ...M] },
+  { to: '/gate', label: 'Gate', icon: 'shield', roles: ['ADMIN', 'SECURITY'], mobile: true },
+  { to: '/visitors', label: 'Visitor passes', short: 'Visitors', icon: 'key', roles: M, mobile: true },
+  { to: '/household', label: 'Household & vehicles', icon: 'users', roles: M },
+  { to: '/incidents', label: 'Incidents', icon: 'alert', count: 'incidents', roles: ['ADMIN', 'SECURITY', 'FACILITY_MANAGER', ...M], mobile: ['SECURITY'] },
+  { to: '/handovers', label: 'Shift handover', short: 'Handover', icon: 'clock', roles: ['ADMIN', 'SECURITY'], mobile: ['SECURITY'] },
+  { to: '/contacts', label: 'Emergency contacts', icon: 'phone', roles: null },
+  { section: 'Community', roles: null },
+  { to: '/admin/broadcast', label: 'Notices', icon: 'megaphone', roles: ['ADMIN'] },
+  { to: '/community', label: 'Meetings & polls', icon: 'users', roles: ['ADMIN', ...M] },
+  { to: '/documents', label: 'Documents', icon: 'file', roles: null },
+  { section: 'Admin', roles: ['ADMIN'] },
+  { to: '/admin/settings', label: 'Settings', icon: 'settings', roles: ['ADMIN'] },
+  { to: '/admin/audit', label: 'Audit log', icon: 'list', roles: ['ADMIN'] },
+];
+
+const navFor = (role) => {
+  const items = NAV.filter((i) => !i.roles || i.roles.includes(role));
+  // Drop section headings with nothing under them.
+  return items.filter((i, k) => !i.section || (items[k + 1] && !items[k + 1].section));
 };
+const ROLE_LABEL = { ADMIN: 'Estate admin', RESIDENT: 'Resident', LANDLORD: 'Landlord', FACILITY_MANAGER: 'Facility manager', SECURITY: 'Security' };
 
 function useCounts(user) {
   const location = useLocation();
@@ -87,12 +99,10 @@ function useCounts(user) {
     let live = true;
     (async () => {
       const next = {};
-      try {
-        next.notifications = (await api.get('/api/me/notifications')).unread;
-        if (user.role === 'ADMIN') next.requests = (await api.get('/api/admin/requests?status=ACTIVE&pageSize=1')).total;
-      } catch {
-        /* counts are best-effort */
-      }
+      const tasks = [api.get('/api/me/notifications').then((r) => (next.notifications = r.unread))];
+      if (['ADMIN', 'FACILITY_MANAGER'].includes(user.role)) tasks.push(api.get('/api/work-orders?status=OPEN&pageSize=1').then((r) => (next.work = r.counts?.OPEN || 0)));
+      if (['ADMIN', 'SECURITY'].includes(user.role)) tasks.push(api.get('/api/security/incidents?status=OPEN&pageSize=1').then((r) => (next.incidents = r.total)));
+      await Promise.allSettled(tasks); // counts are best-effort
       if (live) setCounts(next);
     })();
     return () => {
@@ -102,55 +112,263 @@ function useCounts(user) {
   return counts;
 }
 
+const SEARCH_LABEL = { member: 'Members', unit: 'Units', pass: 'Visitor passes', work_order: 'Work orders', incident: 'Incidents', document: 'Documents' };
+
+function GlobalSearch({ open, onClose }) {
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState(null);
+  const [active, setActive] = useState(0);
+  const [focus, setFocus] = useState(false);
+  const input = useRef(null);
+  const dq = useDebounced(q.trim(), 250);
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
+    if (open) input.current?.focus();
+  }, [open]);
+  useEffect(() => {
+    if (dq.length < 2) return setResults(null);
+    let live = true;
+    api
+      .get(`/api/search${qs({ q: dq })}`)
+      .then((r) => live && (setResults(r.results), setActive(0)))
+      .catch(() => live && setResults([]));
+    return () => {
+      live = false;
+    };
+  }, [dq]);
+  const go = (r) => {
+    navigate(r.href);
+    setQ('');
+    setResults(null);
+    input.current?.blur();
+    onClose?.();
+  };
+  const onKeyDown = (e) => {
+    if (!results?.length) return e.key === 'Escape' && (input.current.blur(), onClose?.());
+    if (e.key === 'ArrowDown') (e.preventDefault(), setActive((a) => Math.min(a + 1, results.length - 1)));
+    else if (e.key === 'ArrowUp') (e.preventDefault(), setActive((a) => Math.max(a - 1, 0)));
+    else if (e.key === 'Enter') go(results[active]);
+    else if (e.key === 'Escape') (setQ(''), input.current.blur(), onClose?.());
+  };
+  let lastType = null;
+  return (
+    <div className={`global-search ${open ? 'open' : ''}`} role="search">
+      <Icon name="search" className="icon-search" size={17} />
+      <input
+        ref={input}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={onKeyDown}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setTimeout(() => (setFocus(false), open && !q && onClose?.()), 150)}
+        placeholder="Search members, units, passes, work orders…"
+        aria-label="Search the estate"
+        aria-expanded={!!results}
+        aria-controls="search-results"
+      />
+      {!q && !open && <kbd>/</kbd>}
+      {focus && results && (
+        <div className="search-results" id="search-results" role="listbox">
+          {!results.length && <div className="empty">Nothing matches “{dq}”.</div>}
+          {results.map((r, i) => {
+            const head = r.type !== lastType ? <div className="search-group">{SEARCH_LABEL[r.type] || r.type}</div> : null;
+            lastType = r.type;
+            return (
+              <div key={`${r.type}-${r.id}`}>
+                {head}
+                <button type="button" role="option" aria-selected={i === active} className={`search-item ${i === active ? 'on' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => go(r)}>
+                  <span>{r.title}</span>
+                  <span className="muted">{r.subtitle}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UnitSwitcher() {
+  const { units, unitId, setUnitId } = useUnit();
+  if (units.length < 2) return null;
+  return (
+    <label className="unit-switcher">
+      <span className="sr-only">Unit</span>
+      <select value={unitId || ''} onChange={(e) => setUnitId(Number(e.target.value))} title="Which unit you are acting for">
+        {units.map((u) => (
+          <option key={u.unit.id} value={u.unit.id}>
+            {unitName(u.unit)} ({u.kind === 'OWNER' ? 'owner' : 'tenant'})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ProfileMenu({ user, logout }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const initials = `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase();
+  return (
+    <div className="menu" ref={ref}>
+      <button className="menu-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+        <span className="avatar">{initials}</span>
+        <span className="menu-name small">{user.firstName}</span>
+        <Icon name="chevronDown" size={15} />
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu" onClick={() => setOpen(false)}>
+          <div className="menu-head">
+            <strong>
+              {user.firstName} {user.lastName}
+            </strong>
+            <div className="muted small">
+              {ROLE_LABEL[user.role]} · {user.membershipId}
+            </div>
+          </div>
+          <Link to="/account" role="menuitem">
+            <Icon name="settings" /> My account
+          </Link>
+          <Link to="/notifications" role="menuitem">
+            <Icon name="bell" /> Notifications
+          </Link>
+          <button role="menuitem" onClick={logout}>
+            <Icon name="logout" /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Shell() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('lwe.nav') === 'collapsed';
+    } catch {
+      return false;
+    }
+  });
   const location = useLocation();
   const counts = useCounts(user);
+  const items = navFor(user.role);
+  const mobile = items.filter((i) => i.mobile === true || (Array.isArray(i.mobile) && i.mobile.includes(user.role))).slice(0, 4);
   useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', esc);
+    document.body.classList.add('modal-open');
+    return () => {
+      window.removeEventListener('keydown', esc);
+      document.body.classList.remove('modal-open');
+    };
+  }, [open]);
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('lwe.nav', c ? '' : 'collapsed');
+      } catch {
+        /* private mode */
+      }
+      return !c;
+    });
+  };
+  const badge = (item) => item.count && counts[item.count] > 0 && <span className="nav-count">{counts[item.count]}</span>;
   return (
-    <div className={`shell ${open ? 'nav-open' : ''}`}>
-      <header className="topbar">
-        <button onClick={() => setOpen((o) => !o)} aria-label="Menu">
-          ☰
-        </button>
-        <strong>Leadway Estate</strong>
-      </header>
-      <aside className="sidebar" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+    <div className={`shell ${open ? 'nav-open' : ''} ${collapsed ? 'collapsed' : ''}`} onClick={(e) => open && e.target === e.currentTarget && setOpen(false)}>
+      <aside className="sidebar" aria-label="Main menu">
         <div className="brand">
-          <div className="brand-mark">⌂</div>
-          <div>
+          <div className="brand-mark">
+            <Icon name="home" size={18} />
+          </div>
+          <div className="brand-text">
             Leadway Estate
             <small>Mowe, Ogun State</small>
           </div>
         </div>
         <nav className="nav">
-          {NAV[user.role].map((item, i) =>
+          {items.map((item, i) =>
             item.section ? (
               <div className="nav-section" key={i}>
                 {item.section}
               </div>
             ) : (
-              <NavLink key={item.to} to={item.to} end={item.end}>
-                {item.label}
-                {item.count && counts[item.count] > 0 && <span className="nav-count">{counts[item.count]}</span>}
+              <NavLink key={item.to} to={item.to} end={item.end} title={collapsed ? item.label : undefined}>
+                <Icon name={item.icon} size={18} />
+                <span className="nav-label">{item.label}</span>
+                {badge(item)}
               </NavLink>
             ),
           )}
         </nav>
         <div className="sidebar-foot">
-          <div>
-            {user.firstName} {user.lastName}
-          </div>
-          <div style={{ opacity: 0.7 }}>{user.membershipId}</div>
-          <button className="btn btn-ghost btn-small" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.3)' }} onClick={logout}>
-            Sign out
+          <button className="btn btn-ghost btn-small nav-toggle" onClick={toggleCollapsed} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}>
+            <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={17} />
+            <span className="nav-label">Collapse</span>
           </button>
         </div>
       </aside>
-      <main className="main">
-        <Outlet />
-      </main>
+      <div className="workspace">
+        <header className="topbar">
+          <button className="icon-btn topbar-menu" onClick={() => setOpen(true)} aria-label="Open menu">
+            <Icon name="menu" />
+          </button>
+          <span className="topbar-title">Leadway</span>
+          <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+          <span className="topbar-spacer" />
+          <button className="icon-btn topbar-menu" onClick={() => setSearchOpen(true)} aria-label="Search">
+            <Icon name="search" />
+          </button>
+          <UnitSwitcher />
+          <Link to="/notifications" className="icon-btn" aria-label={`Notifications${counts.notifications ? `, ${counts.notifications} unread` : ''}`}>
+            <Icon name="bell" />
+            {counts.notifications > 0 && <span className="dot">{counts.notifications > 99 ? '99+' : counts.notifications}</span>}
+          </Link>
+          <ProfileMenu user={user} logout={logout} />
+        </header>
+        <main className="main" id="main">
+          <Outlet />
+        </main>
+      </div>
+      <nav className="bottom-nav" aria-label="Quick links">
+        {mobile.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.end}>
+            <Icon name={item.icon} size={21} />
+            {item.short || item.label}
+            {badge(item)}
+          </NavLink>
+        ))}
+        <button onClick={() => setOpen(true)}>
+          <Icon name="more" size={21} />
+          More
+        </button>
+      </nav>
     </div>
   );
 }
@@ -179,13 +397,17 @@ export default function App() {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/account" element={<Account />} />
+          <Route path="/incidents" element={<Incidents />} />
+          <Route path="/contacts" element={<Contacts />} />
+          <Route path="/requests" element={<Navigate to="/work-orders" replace />} />
+          <Route path="/admin/requests" element={<Navigate to="/work-orders" replace />} />
 
-          <Route element={<RequireAuth roles={['RESIDENT']} />}>
+          <Route element={<RequireAuth roles={M} />}>
             <Route path="/" element={<Home />} />
             <Route path="/payments" element={<MyPayments />} />
             <Route path="/statement" element={<Statement />} />
             <Route path="/debit-notes" element={<MyDebitNotes />} />
-            <Route path="/requests" element={<MyRequests />} />
+            <Route path="/my-home" element={<MyHome />} />
             <Route path="/visitors" element={<MyVisitors />} />
             <Route path="/pay/callback" element={<PayCallback />} />
             <Route path="/household" element={<Household />} />
@@ -195,7 +417,18 @@ export default function App() {
             <Route path="/gate" element={<Gate />} />
           </Route>
 
-          <Route element={<RequireAuth roles={['RESIDENT', 'ADMIN']} />}>
+          <Route element={<RequireAuth roles={STAFF} />}>
+            <Route path="/units" element={<Units />} />
+          </Route>
+          <Route element={<RequireAuth roles={['ADMIN', 'SECURITY']} />}>
+            <Route path="/handovers" element={<Handovers />} />
+          </Route>
+          <Route element={<RequireAuth roles={['ADMIN', 'FACILITY_MANAGER', ...M]} />}>
+            <Route path="/work-orders" element={<WorkOrders />} />
+            <Route path="/amenities" element={<Amenities />} />
+          </Route>
+
+          <Route element={<RequireAuth roles={['ADMIN', ...M]} />}>
             <Route path="/community" element={<Community />} />
             <Route path="/debit-notes/:id" element={<DebitNoteView />} />
           </Route>
@@ -211,7 +444,7 @@ export default function App() {
             <Route path="/admin/assets" element={<Assets />} />
             <Route path="/admin/reports" element={<Reports />} />
             <Route path="/admin/broadcast" element={<Broadcast />} />
-            <Route path="/admin/requests" element={<Requests />} />
+            <Route path="/admin/utilities" element={<Utilities />} />
             <Route path="/admin/audit" element={<AuditLog />} />
             <Route path="/admin/reminders" element={<Reminders />} />
             <Route path="/admin/plans" element={<Plans />} />

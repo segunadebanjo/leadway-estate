@@ -4,6 +4,7 @@ import { audit } from '../lib/audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { id, optionalText, parse, text, z } from '../lib/validate.js';
 import { requireAuth } from '../middleware/auth.js';
+import { isMember } from '../lib/roles.js';
 
 // The people living in a member's household and the vehicles they use, so the
 // gate can tell who belongs. Residents manage their own; executives anyone's.
@@ -25,7 +26,7 @@ async function target(req) {
     if (!u) throw notFound('Member not found');
     return u.id;
   }
-  if (req.user.role !== 'RESIDENT') throw forbidden('Only residents have a household');
+  if (!isMember(req.user)) throw forbidden('Only residents have a household');
   return req.user.id;
 }
 

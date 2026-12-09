@@ -12,6 +12,7 @@ import { validSignature } from '../services/paystack.js';
 import { memberSearch } from './residents.js';
 import { asDate, asKobo, asText, isBlank, readSheet, sendXlsx, sheetUpload, templateBuffer } from '../lib/sheet.js';
 import { MAX_AMOUNT } from '../lib/money.js';
+import { memberRole, isMember } from '../lib/roles.js';
 
 export const router = Router();
 
@@ -113,7 +114,7 @@ router.post('/receive', requireAdmin, async (req, res) => {
   if (body.paidAt > todayIso()) throw badRequest('The payment date cannot be in the future');
   const member = await prisma.user.findUnique({ where: { id: body.userId }, select: { role: true } });
   if (!member) throw notFound('Member not found');
-  if (member.role !== 'RESIDENT') throw badRequest('Payments can only be received from residents');
+  if (!isMember(member)) throw badRequest('Payments can only be received from residents');
   const result = await transaction(async (tx) => {
     const r = await recordPayment(tx, {
       userId: body.userId,
@@ -234,7 +235,7 @@ router.get('/import/template', requireAdmin, async (_req, res) => {
 router.post('/import', requireAdmin, sheetUpload, async (req, res) => {
   const opts = parse(z.object({ dryRun: z.enum(['true', 'false']).default('true') }), req.body);
   const { rows, ignored } = await readSheet(req.file, STATEMENT_FIELDS);
-  const members = await prisma.user.findMany({ where: { role: 'RESIDENT' }, select: { id: true, membershipId: true, firstName: true, lastName: true, phone: true, isActive: true } });
+  const members = await prisma.user.findMany({ where: { role: memberRole }, select: { id: true, membershipId: true, firstName: true, lastName: true, phone: true, isActive: true } });
   const errors = [];
   const skipped = [];
   const ready = [];

@@ -11,6 +11,7 @@ import { parse, paging, pageQuery, z, id, email, text, optionalText, isoDate } f
 import { asDate, asPhone, asText, isBlank, readSheet, sendXlsx, sheetUpload, templateBuffer } from '../lib/sheet.js';
 import { adjustCredit, memberBalance, outstandingByMember, paymentInclude } from '../services/ledger.js';
 import { billMemberNow } from '../services/billing.js';
+import { memberRole, isMember, ALL_ROLES } from '../lib/roles.js';
 
 export const router = Router();
 
@@ -57,7 +58,7 @@ const listQuery = pageQuery.extend({
   q: z.string().max(100).optional(),
   status: z.enum(['active', 'inactive', 'all']).default('active'),
   occupancy: z.enum(['OWNER', 'TENANT']).optional(),
-  role: z.enum(['RESIDENT', 'ADMIN', 'SECURITY', 'ALL']).default('RESIDENT'),
+  role: z.enum([...ALL_ROLES, 'MEMBERS', 'ALL']).default('MEMBERS'),
   owing: z.enum(['true', 'false']).optional(),
 });
 
@@ -67,7 +68,7 @@ router.get('/', async (req, res) => {
     ...memberSearch(q.q),
     ...(q.status === 'all' ? {} : { isActive: q.status === 'active' }),
     ...(q.occupancy ? { occupancyType: q.occupancy } : {}),
-    ...(q.role === 'ALL' ? {} : { role: q.role }),
+    ...(q.role === 'ALL' ? {} : q.role === 'MEMBERS' ? { role: memberRole } : { role: q.role }),
   };
   if (q.owing === 'true') {
     const owing = await outstandingByMember();
@@ -85,7 +86,7 @@ router.get('/', async (req, res) => {
 router.get('/lookup', async (req, res) => {
   const q = parse(z.object({ q: z.string().max(100).default('') }), req.query);
   const rows = await prisma.user.findMany({
-    where: { role: 'RESIDENT', ...memberSearch(q.q) },
+    where: { role: memberRole, ...memberSearch(q.q) },
     select: { id: true, membershipId: true, firstName: true, lastName: true, plotNumber: true, street: true, isActive: true, creditBalance: true, email: true, phone: true },
     orderBy: { membershipId: 'asc' },
     take: 20,
@@ -115,7 +116,7 @@ const memberBody = z.object({
   plotNumber: optionalText(40),
   street: optionalText(120),
   occupancyType: z.enum(['OWNER', 'TENANT']).default('OWNER'),
-  role: z.enum(['RESIDENT', 'ADMIN', 'SECURITY']).default('RESIDENT'),
+  role: z.enum(ALL_ROLES).default('RESIDENT'),
   moveInDate: isoDate.optional().nullable(),
 });
 
@@ -160,7 +161,7 @@ async function createMember(req, body, sendIt) {
     throw err;
   }
   const creds = await issueTemporaryPassword(user, sendIt, `An account has been created for you on the ${config.estateName} residents' portal.`);
-  const invoicesCreated = user.role === 'RESIDENT' ? await billMemberNow(user.id) : 0;
+  const invoicesCreated = isMember(user) ? await billMemberNow(user.id) : 0;
   await audit(req, 'member.create', 'User', user.id, { membershipId: user.membershipId, role: user.role });
   return { user, ...creds, invoicesCreated };
 }
@@ -284,6 +285,11 @@ router.patch('/:id', async (req, res) => {
   const changes = {};
   for (const k of Object.keys(body)) if (String(before[k] ?? '') !== String(user[k] ?? '')) changes[k] = { from: before[k], to: user[k] };
   await audit(req, 'member.update', 'User', userId, changes);
+  // Role changes get their own entry so the audit trail can be filtered for them.
+  if (changes.role) {
+    await audit(req, 'member.role_change', 'User', userId, changes.role);
+    await prisma.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } }); // sign them out everywhere
+  }
   res.json({ user });
 });
 
@@ -300,7 +306,7 @@ router.post('/:id/reactivate', async (req, res) => {
   const userId = parse(id, req.params.id);
   const user = await prisma.user.update({ where: { id: userId }, data: { isActive: true }, select: LIST_FIELDS }).catch(() => null);
   if (!user) throw notFound('Member not found');
-  const invoicesCreated = user.role === 'RESIDENT' ? await billMemberNow(user.id) : 0;
+  const invoicesCreated = isMember(user) ? await billMemberNow(user.id) : 0;
   await audit(req, 'member.reactivate', 'User', userId);
   res.json({ user, invoicesCreated });
 });

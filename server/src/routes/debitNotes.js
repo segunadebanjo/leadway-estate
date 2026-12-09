@@ -9,6 +9,7 @@ import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { getSetting, saveSetting } from '../services/settings.js';
 import { getNote, issueDebitNotes, noteInclude, previewDebitNotes, summarise, voidNote } from '../services/debitNotes.js';
 import { memberSearch } from './residents.js';
+import { isMember } from '../lib/roles.js';
 
 // Annual debit notes. Executives issue and cancel them; a member reads their own.
 export const router = Router();
@@ -76,7 +77,7 @@ async function listNotes(where, status) {
 router.get('/', requireAuth, async (req, res) => {
   const q = parse(listQuery, req.query);
   const admin = req.user.role === 'ADMIN';
-  if (!admin && req.user.role !== 'RESIDENT') throw forbidden();
+  if (!admin && !isMember(req.user)) throw forbidden();
   const where = {
     ...(q.year ? { year: q.year } : {}),
     ...(admin ? { ...(q.userId ? { userId: q.userId } : {}), ...(q.q ? { OR: [{ noteNo: { contains: q.q, mode: 'insensitive' } }, { user: memberSearch(q.q) }] } : {}) } : { userId: req.user.id }),

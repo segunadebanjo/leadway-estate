@@ -8,6 +8,7 @@ import { runLimited, sendEmail } from '../lib/messaging.js';
 import { todayIso } from '../lib/dates.js';
 import { id, optionalText, parse, text, z } from '../lib/validate.js';
 import { requireAdmin, requireAuth, requireResident } from '../middleware/auth.js';
+import { memberRole, isMember } from '../lib/roles.js';
 
 // Polls (one vote per member, results shown when the poll closes) and
 // meetings with an attendance register.
@@ -15,11 +16,11 @@ export const router = Router();
 router.use(requireAuth);
 
 const audienceWhere = (audience) => ({
-  role: 'RESIDENT',
+  role: memberRole,
   isActive: true,
   ...(audience === 'OWNERS' ? { occupancyType: 'OWNER' } : audience === 'TENANTS' ? { occupancyType: 'TENANT' } : {}),
 });
-const eligible = (poll, user) => user.role === 'RESIDENT' && (poll.audience === 'ALL' || (poll.audience === 'OWNERS' ? user.occupancyType === 'OWNER' : user.occupancyType === 'TENANT'));
+const eligible = (poll, user) => isMember(user) && (poll.audience === 'ALL' || (poll.audience === 'OWNERS' ? user.occupancyType === 'OWNER' : user.occupancyType === 'TENANT'));
 const isOpen = (poll) => !poll.closedAt && poll.closesAt > new Date();
 
 async function tell(where, { title, body, link, email }) {
@@ -36,7 +37,7 @@ async function pollView(poll, user) {
   const admin = user.role === 'ADMIN';
   const [counts, mine, electorate] = await Promise.all([
     prisma.pollVote.groupBy({ by: ['optionId'], where: { pollId: poll.id }, _count: true }),
-    user.role === 'RESIDENT' ? prisma.pollVote.findUnique({ where: { pollId_userId: { pollId: poll.id, userId: user.id } } }) : null,
+    isMember(user) ? prisma.pollVote.findUnique({ where: { pollId_userId: { pollId: poll.id, userId: user.id } } }) : null,
     prisma.user.count({ where: audienceWhere(poll.audience) }),
   ]);
   const open = isOpen(poll);
@@ -127,7 +128,7 @@ router.post('/polls/:id/close', requireAdmin, async (req, res) => {
 router.get('/meetings', async (req, res) => {
   if (req.user.role === 'SECURITY') throw forbidden();
   const meetings = await prisma.meeting.findMany({ orderBy: { startsAt: 'desc' }, take: 100, include: { _count: { select: { attendance: true } } } });
-  const mine = req.user.role === 'RESIDENT'
+  const mine = isMember(req.user)
     ? new Set((await prisma.meetingAttendance.findMany({ where: { userId: req.user.id }, select: { meetingId: true } })).map((a) => a.meetingId))
     : null;
   res.json({
@@ -159,7 +160,7 @@ async function register(meetingId) {
   const meeting = await prisma.meeting.findUnique({ where: { id: meetingId } });
   if (!meeting) throw notFound('Meeting not found');
   const [members, marks] = await Promise.all([
-    prisma.user.findMany({ where: { role: 'RESIDENT', OR: [{ isActive: true }, { attendance: { some: { meetingId } } }] }, orderBy: { membershipId: 'asc' }, select: { id: true, membershipId: true, firstName: true, lastName: true, plotNumber: true, street: true, occupancyType: true, isActive: true } }),
+    prisma.user.findMany({ where: { role: memberRole, OR: [{ isActive: true }, { attendance: { some: { meetingId } } }] }, orderBy: { membershipId: 'asc' }, select: { id: true, membershipId: true, firstName: true, lastName: true, plotNumber: true, street: true, occupancyType: true, isActive: true } }),
     prisma.meetingAttendance.findMany({ where: { meetingId } }),
   ]);
   const byUser = new Map(marks.map((m) => [m.userId, m]));

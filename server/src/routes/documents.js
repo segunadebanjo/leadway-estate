@@ -14,7 +14,7 @@ import { requireAdmin, requireAuth } from '../middleware/auth.js';
 // the name or the browser's claimed type. Stored in the database (see Document.content).
 export const router = Router();
 
-export const DOC_CATEGORIES = ['Constitution & Bye-laws', 'Minutes', 'Financial Reports', 'Circulars', 'Forms', 'Other'];
+export const DOC_CATEGORIES = ['Constitution & Bye-laws', 'Estate Rules', 'Minutes', 'Financial Reports', 'Circulars', 'Forms', 'Other'];
 const MAX_BYTES = 10 * 1024 * 1024;
 
 const TYPES = {

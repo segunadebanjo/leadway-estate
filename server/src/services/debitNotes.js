@@ -5,6 +5,7 @@ import { dateOnly, isoDate, monthName, toIso, todayIso } from '../lib/dates.js';
 import { formatNaira, invoiceBalance, sum } from '../lib/money.js';
 import { runLimited, sendEmail } from '../lib/messaging.js';
 import { applyCredit, reduceBillTx } from './ledger.js';
+import { memberRole } from '../lib/roles.js';
 
 // Annual debit notes: one per member per year, e.g. the annual due plus the
 // security fee for January to December. Each line is an ordinary Invoice
@@ -84,7 +85,7 @@ async function resolveOptions(body) {
 
 async function membersFor(body) {
   return prisma.user.findMany({
-    where: { role: 'RESIDENT', isActive: true, ...(body.userIds?.length ? { id: { in: body.userIds } } : {}) },
+    where: { role: memberRole, isActive: true, ...(body.userIds?.length ? { id: { in: body.userIds } } : {}) },
     select: { id: true, membershipId: true, firstName: true, lastName: true, email: true, plotNumber: true },
     orderBy: { membershipId: 'asc' },
   });

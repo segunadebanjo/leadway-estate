@@ -9,6 +9,7 @@ export { prisma, outbox, paystack };
 export const app = createApp();
 
 const TABLES = [
+  'GateLog', 'WorkOrderEvent', 'WorkOrderPhoto', 'Vendor', 'UtilityReading', 'AmenityBooking', 'Amenity', 'IncidentNote', 'Incident', 'ShiftHandover', 'EmergencyContact', 'Occupancy', 'Unit', 'Block',
   'Setting', 'ReminderLog', 'PaymentPlan', 'HouseholdMember', 'Vehicle', 'PollVote', 'PollOption', 'Poll', 'MeetingAttendance', 'Meeting',
   'AuditLog', 'Notification', 'Announcement', 'VisitorPass', 'ServiceRequest', 'Document', 'MaintenanceLog', 'StockMovement',
   'BillAdjustment', 'DebitNote', 'Asset', 'Expense', 'OnlinePayment', 'CreditEntry', 'PaymentAllocation', 'Payment', 'Invoice', 'FeeType', 'PasswordResetToken', 'User',
