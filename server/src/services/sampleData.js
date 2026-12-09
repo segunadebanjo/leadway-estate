@@ -1,5 +1,6 @@
 import { prisma, transaction } from '../db.js';
 import { conflict } from '../lib/errors.js';
+import { memberRole } from '../lib/roles.js';
 
 // The sample ("demo") records that prisma/demo.js loads, and the one way to
 // remove them again. Sample records are recognised by what demo.js writes:
@@ -50,7 +51,7 @@ export async function sampleDataSummary() {
   if (!s) return null;
   const member = { userId: { in: s.userIds } };
   const [residents, guards, invoices, payments, requests] = await Promise.all([
-    prisma.user.count({ where: { id: { in: s.userIds }, role: 'RESIDENT' } }),
+    prisma.user.count({ where: { id: { in: s.userIds }, role: memberRole } }),
     prisma.user.count({ where: { id: { in: s.userIds }, role: 'SECURITY' } }),
     prisma.invoice.count({ where: member }),
     prisma.payment.count({ where: member }),

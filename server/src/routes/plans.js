@@ -9,6 +9,7 @@ import { sendEmail } from '../lib/messaging.js';
 import { id, isoDate, kobo, optionalText, parse, text, z } from '../lib/validate.js';
 import { memberBalance } from '../services/ledger.js';
 import { planInclude, scheduleFor, withProgress } from '../services/plans.js';
+import { isMember } from '../lib/roles.js';
 
 // Admin: payment plans (clearing a debt in monthly instalments).
 export const router = Router();
@@ -44,7 +45,7 @@ router.post('/', async (req, res) => {
   const body = parse(planBody.extend({ notify: z.boolean().default(true) }), req.body);
   const member = await prisma.user.findUnique({ where: { id: body.userId }, select: { role: true, firstName: true, email: true, membershipId: true } });
   if (!member) throw notFound('Member not found');
-  if (member.role !== 'RESIDENT') throw badRequest('Payment plans are for residents');
+  if (!isMember(member)) throw badRequest('Payment plans are for residents');
   if (body.firstDueDate < todayIso()) throw badRequest('The first instalment cannot be due in the past');
   const balance = await memberBalance(body.userId);
   const total = body.totalAmount ?? balance.outstanding;

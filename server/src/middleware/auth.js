@@ -50,7 +50,9 @@ export const requireRole =
   };
 
 export const requireAdmin = requireRole('ADMIN');
-export const requireResident = requireRole('RESIDENT');
+export const requireResident = requireRole('RESIDENT', 'LANDLORD'); // any billed member
+export const requireFacility = requireRole('ADMIN', 'FACILITY_MANAGER');
+export const requireGate = requireRole('ADMIN', 'SECURITY');
 
 /**
  * CSRF defence for a cookie-authenticated JSON API: every state-changing request

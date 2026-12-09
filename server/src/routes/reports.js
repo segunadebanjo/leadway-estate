@@ -5,6 +5,7 @@ import { notFound } from '../lib/errors.js';
 import { dateOnly, daysBetween, localParts, monthName, todayIso, toIso } from '../lib/dates.js';
 import { naira, sendCsv } from '../lib/csv.js';
 import { parse, z, id, isoDate } from '../lib/validate.js';
+import { memberRole } from '../lib/roles.js';
 
 // Reports. Every report is JSON for the screen, or CSV for Excel with ?format=csv.
 // "Collections" always means cash actually received: account-credit receipts
@@ -366,7 +367,7 @@ router.get('/assets', async (req, res) => {
 router.get('/members', async (req, res) => {
   const q = parse(z.object({ format: z.enum(['json', 'csv']).default('json'), status: z.enum(['active', 'all']).default('all') }), req.query);
   const users = await prisma.user.findMany({
-    where: { role: 'RESIDENT', ...(q.status === 'active' ? { isActive: true } : {}) },
+    where: { role: memberRole, ...(q.status === 'active' ? { isActive: true } : {}) },
     orderBy: { membershipId: 'asc' },
     select: { id: true, membershipId: true, firstName: true, lastName: true, email: true, phone: true, plotNumber: true, street: true, occupancyType: true, moveInDate: true, isActive: true, creditBalance: true },
   });

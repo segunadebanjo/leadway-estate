@@ -2,6 +2,7 @@ import { prisma, transaction, isUniqueViolation } from '../db.js';
 import { config } from '../config.js';
 import { addDays, dateOnly, isoDate, localParts, monthName } from '../lib/dates.js';
 import { applyCredit } from './ledger.js';
+import { memberRole } from '../lib/roles.js';
 
 // Recurring billing. Idempotent through the unique (userId, feeTypeId, period)
 // index: the run on the 1st creates the month's invoices, and any later run
@@ -11,7 +12,7 @@ let running = null;
 
 /** Billable members: active residents. Admins and security staff are never billed. */
 function billableMembers() {
-  return prisma.user.findMany({ where: { role: 'RESIDENT', isActive: true }, select: { id: true } });
+  return prisma.user.findMany({ where: { role: memberRole, isActive: true }, select: { id: true } });
 }
 
 export function periodsFor(feeType, at) {

@@ -5,6 +5,7 @@ import { formatNaira } from '../lib/money.js';
 import { runLimited, sendEmail, sendSms } from '../lib/messaging.js';
 import { activePlansByMember } from './plans.js';
 import { getSetting } from './settings.js';
+import { memberRole } from '../lib/roles.js';
 
 // Reminders to members who owe. A member on a payment plan who is keeping up
 // is left alone; one who has fallen behind is reminded of the instalment instead.
@@ -16,7 +17,7 @@ export async function listDebtors() {
   const today = todayIso();
   const overdue = await prisma.invoice.groupBy({
     by: ['userId'],
-    where: { status: { in: OPEN }, dueDate: { lt: new Date(`${today}T00:00:00.000Z`) }, user: { role: 'RESIDENT', isActive: true } },
+    where: { status: { in: OPEN }, dueDate: { lt: new Date(`${today}T00:00:00.000Z`) }, user: { role: memberRole, isActive: true } },
     _sum: { amount: true, amountPaid: true },
     _min: { dueDate: true },
     _count: true,
