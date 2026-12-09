@@ -562,3 +562,34 @@ export function useCreateIntent(open) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 }
+
+// Estate time decides the greeting, whatever the viewer's device clock zone.
+function lagosNow() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  return { hour: Number(parts.hour) };
+}
+export function greetingFor(hour) {
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+/** The dashboard's greeting banner: date, greeting, a context line and actions. */
+export function GreetingBanner({ name, context, badge, actions }) {
+  const { hour } = lagosNow();
+  const today = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Lagos', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date());
+  return (
+    <section className="greeting" aria-label="Welcome">
+      <div className="greeting-date">{today}</div>
+      <h1 className="greeting-title">
+        {greetingFor(hour)}
+        {name ? `, ${name}` : ''}
+      </h1>
+      <div className="greeting-meta">
+        {context.map((c, i) => (
+          <span key={i}>{c}</span>
+        ))}
+        {badge && <span className="greeting-badge">{badge}</span>}
+      </div>
+      {actions && <div className="greeting-actions">{actions}</div>}
+    </section>
+  );
+}
