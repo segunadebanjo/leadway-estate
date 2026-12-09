@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from './auth.jsx';
 import { api, qs } from './api.js';
@@ -6,40 +6,42 @@ import { Loading, useDebounced } from './components/ui.jsx';
 import { Icon } from './components/icons.jsx';
 import { unitName, useUnit } from './unit.jsx';
 import { Login, ForgotPassword, ResetPassword, ChangePassword } from './pages/Auth.jsx';
-import Receipt from './pages/Receipt.jsx';
-import Notifications from './pages/Notifications.jsx';
-import Documents from './pages/Documents.jsx';
-import Account from './pages/Account.jsx';
-import Dashboard from './pages/admin/Dashboard.jsx';
-import Residents from './pages/admin/Residents.jsx';
-import ResidentDetail from './pages/admin/ResidentDetail.jsx';
-import ReceivePayment from './pages/admin/ReceivePayment.jsx';
-import Ledger from './pages/admin/Ledger.jsx';
-import Expenses from './pages/admin/Expenses.jsx';
-import Assets from './pages/admin/Assets.jsx';
-import Reports from './pages/admin/Reports.jsx';
-import Broadcast from './pages/admin/Broadcast.jsx';
-import AuditLog from './pages/admin/AuditLog.jsx';
-import Home from './pages/resident/Home.jsx';
-import MyPayments from './pages/resident/MyPayments.jsx';
-import Statement from './pages/resident/Statement.jsx';
-import MyVisitors from './pages/resident/MyVisitors.jsx';
-import PayCallback from './pages/resident/PayCallback.jsx';
-import Gate from './pages/security/Gate.jsx';
-import Reminders from './pages/admin/Reminders.jsx';
-import Plans from './pages/admin/Plans.jsx';
-import Settings from './pages/admin/Settings.jsx';
-import Community from './pages/Community.jsx';
-import Household from './pages/Household.jsx';
-import Units from './pages/Units.jsx';
-import MyHome from './pages/resident/MyHome.jsx';
-import WorkOrders from './pages/WorkOrders.jsx';
-import Amenities from './pages/Amenities.jsx';
-import Incidents from './pages/Incidents.jsx';
-import Handovers from './pages/Handovers.jsx';
-import Contacts from './pages/Contacts.jsx';
-import Utilities from './pages/admin/Utilities.jsx';
-import { DebitNoteView, DebitNotesAdmin, MyDebitNotes } from './pages/DebitNotes.jsx';
+const Receipt = lazy(() => import('./pages/Receipt.jsx'));
+const Notifications = lazy(() => import('./pages/Notifications.jsx'));
+const Documents = lazy(() => import('./pages/Documents.jsx'));
+const Account = lazy(() => import('./pages/Account.jsx'));
+const Dashboard = lazy(() => import('./pages/admin/Dashboard.jsx'));
+const Residents = lazy(() => import('./pages/admin/Residents.jsx'));
+const ResidentDetail = lazy(() => import('./pages/admin/ResidentDetail.jsx'));
+const ReceivePayment = lazy(() => import('./pages/admin/ReceivePayment.jsx'));
+const Ledger = lazy(() => import('./pages/admin/Ledger.jsx'));
+const Expenses = lazy(() => import('./pages/admin/Expenses.jsx'));
+const Assets = lazy(() => import('./pages/admin/Assets.jsx'));
+const Reports = lazy(() => import('./pages/admin/Reports.jsx'));
+const Broadcast = lazy(() => import('./pages/admin/Broadcast.jsx'));
+const AuditLog = lazy(() => import('./pages/admin/AuditLog.jsx'));
+const Home = lazy(() => import('./pages/resident/Home.jsx'));
+const MyPayments = lazy(() => import('./pages/resident/MyPayments.jsx'));
+const Statement = lazy(() => import('./pages/resident/Statement.jsx'));
+const MyVisitors = lazy(() => import('./pages/resident/MyVisitors.jsx'));
+const PayCallback = lazy(() => import('./pages/resident/PayCallback.jsx'));
+const Gate = lazy(() => import('./pages/security/Gate.jsx'));
+const Reminders = lazy(() => import('./pages/admin/Reminders.jsx'));
+const Plans = lazy(() => import('./pages/admin/Plans.jsx'));
+const Settings = lazy(() => import('./pages/admin/Settings.jsx'));
+const Community = lazy(() => import('./pages/Community.jsx'));
+const Household = lazy(() => import('./pages/Household.jsx'));
+const Units = lazy(() => import('./pages/Units.jsx'));
+const MyHome = lazy(() => import('./pages/resident/MyHome.jsx'));
+const WorkOrders = lazy(() => import('./pages/WorkOrders.jsx'));
+const Amenities = lazy(() => import('./pages/Amenities.jsx'));
+const Incidents = lazy(() => import('./pages/Incidents.jsx'));
+const Handovers = lazy(() => import('./pages/Handovers.jsx'));
+const Contacts = lazy(() => import('./pages/Contacts.jsx'));
+const Utilities = lazy(() => import('./pages/admin/Utilities.jsx'));
+const DebitNoteView = lazy(() => import('./pages/DebitNotes.jsx').then((m) => ({ default: m.DebitNoteView })));
+const DebitNotesAdmin = lazy(() => import('./pages/DebitNotes.jsx').then((m) => ({ default: m.DebitNotesAdmin })));
+const MyDebitNotes = lazy(() => import('./pages/DebitNotes.jsx').then((m) => ({ default: m.MyDebitNotes })));
 
 const M = ['RESIDENT', 'LANDLORD'];
 const STAFF = ['ADMIN', 'FACILITY_MANAGER', 'SECURITY'];
@@ -353,7 +355,9 @@ function Shell() {
           <ProfileMenu user={user} logout={logout} />
         </header>
         <main className="main" id="main">
-          <Outlet />
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
       <nav className="bottom-nav" aria-label="Quick links">
@@ -385,6 +389,7 @@ function RequireAuth({ roles }) {
 
 export default function App() {
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -454,6 +459,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Routes>
+    </Suspense>
   );
 }
 
