@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { escapeHtml, sendEmail } from '../lib/messaging.js';
 import { formatNaira } from '../lib/money.js';
 import { paymentInclude } from './ledger.js';
+import { receiptPdf } from './receiptPdf.js';
 
 const METHOD_LABEL = { CASH: 'Cash', BANK_TRANSFER: 'Bank transfer', POS: 'POS', PAYSTACK: 'Online (Paystack)', ACCOUNT_CREDIT: 'Account credit' };
 export const methodLabel = (m) => METHOD_LABEL[m] || m;
@@ -21,7 +22,7 @@ export async function notifyPayment(paymentId) {
       },
     });
 
-    await sendEmail(receiptEmail(p));
+    await sendEmail(await withReceiptPdf(receiptEmail(p), p));
   } catch (err) {
     console.error(`[receipt] payment ${paymentId}: ${err.message}`);
   }
@@ -44,7 +45,8 @@ export function receiptEmail(p) {
     'Applied to:',
     ...lines,
     '',
-    `View or print your receipt: ${config.appUrl}/receipts/${p.id}`,
+    'Your receipt is attached as a PDF.',
+    `View or print it online: ${config.appUrl}/receipts/${p.id}`,
     '',
     `${config.estateName} Residents' Association`,
   ].join('\n');
@@ -58,15 +60,26 @@ export function receiptEmail(p) {
 <p>We have received your payment of <b>${formatNaira(p.amount)}</b> (${methodLabel(p.method)}).</p>
 <p>Receipt number: <b>${p.receiptNo}</b><br>Membership ID: ${p.user.membershipId}<br>Date: ${p.paidAt.toISOString().slice(0, 10)}</p>
 <table style="border-collapse:collapse;width:100%;border:1px solid #ddd">${rows}${creditRow}</table>
-<p><a href="${config.appUrl}/receipts/${p.id}">View or print your receipt</a></p>
+<p>Your receipt is attached as a PDF. You can also <a href="${config.appUrl}/receipts/${p.id}">view or print it online</a>.</p>
 <p style="color:#666">${escapeHtml(config.estateName)} Residents' Association</p></div>`;
   return { to: p.user.email, subject: `Receipt ${p.receiptNo} – ${formatNaira(p.amount)}`, text, html };
+}
+
+/** Attaches the receipt PDF. If the PDF can't be made, the email still goes without it. */
+export async function withReceiptPdf(mail, p) {
+  try {
+    const content = await receiptPdf(p);
+    return { ...mail, attachments: [{ filename: `Receipt-${p.receiptNo}.pdf`, content, contentType: 'application/pdf' }] };
+  } catch (err) {
+    console.error(`[receipt] PDF for ${p.receiptNo}: ${err.message}`);
+    return mail;
+  }
 }
 
 /** Sends a receipt again to the member's email on file. Returns { sent, to }. */
 export async function emailReceipt(paymentId) {
   const p = await prisma.payment.findUnique({ where: { id: paymentId }, include: paymentInclude });
   if (!p) return { sent: false, to: null };
-  const mail = receiptEmail(p);
+  const mail = await withReceiptPdf(receiptEmail(p), p);
   return { sent: await sendEmail(mail), to: mail.to };
 }
