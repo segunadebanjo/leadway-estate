@@ -27,6 +27,7 @@ test('a payment settles the oldest invoices first; preview matches what is recor
   assert.deepEqual(after.map((i) => [i.status, i.amountPaid]), [['PAID', 500_000], ['PARTIAL', 300_000], ['UNPAID', 0]]);
   assert.equal(after[2].id, mar.id);
   assert.equal(outbox.email.at(-1).to, u.email, 'e-receipt emailed');
+  assert.equal(outbox.email.at(-1).attachments?.[0]?.contentType, 'application/pdf', 'with the receipt PDF');
   assert.ok(await prisma.notification.findFirst({ where: { userId: u.id, title: { startsWith: 'Payment received' } } }));
   await assertLedgerConsistent(assert);
 });
@@ -140,6 +141,11 @@ test('a receipt can be emailed again to its member: by an admin or the member; n
   assert.equal(outbox.email.length, before + 1);
   assert.equal(outbox.email.at(-1).to, u.email, 'always the member on file');
   assert.match(outbox.email.at(-1).subject, new RegExp(p.receiptNo));
+  const [pdf] = outbox.email.at(-1).attachments;
+  assert.equal(pdf.filename, `Receipt-${p.receiptNo}.pdf`, 'receipt PDF attached');
+  assert.equal(pdf.contentType, 'application/pdf');
+  assert.equal(pdf.content.subarray(0, 5).toString(), '%PDF-', 'a real PDF');
+  assert.ok(pdf.content.length > 1000);
   assert.ok(await prisma.auditLog.findFirst({ where: { action: 'payment.email', entityId: String(p.id) } }), 'audited');
   assert.equal((await ctx.adminAgent.post(`/api/payments/${p.id}/email`, {})).status, 429, 'not twice within a minute');
 

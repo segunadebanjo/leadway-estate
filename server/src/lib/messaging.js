@@ -31,7 +31,7 @@ export function parseSender(from) {
   return m ? { name: m[1].trim() || undefined, email: m[2].trim() } : { email: String(from || '').trim() };
 }
 
-async function sendViaBrevo({ to, subject, text, html }) {
+async function sendViaBrevo({ to, subject, text, html, attachments }) {
   const res = await fetch(`${config.brevo.baseUrl}/v3/smtp/email`, {
     method: 'POST',
     headers: { 'api-key': config.brevo.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -41,6 +41,7 @@ async function sendViaBrevo({ to, subject, text, html }) {
       subject,
       textContent: text,
       ...(html ? { htmlContent: html } : {}),
+      ...(attachments?.length ? { attachment: attachments.map((a) => ({ name: a.filename, content: Buffer.from(a.content).toString('base64') })) } : {}),
     }),
     signal: AbortSignal.timeout(20_000),
   });
@@ -65,16 +66,19 @@ export function explainBrevoError(status, body, apiKey = '', from = '') {
 
 export let lastEmailError = null;
 
-/** Returns true when the message was accepted for delivery. Never throws. */
-export async function sendEmail({ to, subject, text, html }) {
+/**
+ * Returns true when the message was accepted for delivery. Never throws.
+ * `attachments` is an optional list of { filename, content (Buffer), contentType }.
+ */
+export async function sendEmail({ to, subject, text, html, attachments }) {
   if (!to) return false;
   if (config.isTest) {
-    outbox.email.push({ to, subject, text, html });
+    outbox.email.push({ to, subject, text, html, attachments });
     return true;
   }
   if (config.brevo.apiKey) {
     try {
-      await sendViaBrevo({ to, subject, text, html });
+      await sendViaBrevo({ to, subject, text, html, attachments });
       lastEmailError = null;
       return true;
     } catch (err) {
@@ -89,7 +93,7 @@ export async function sendEmail({ to, subject, text, html }) {
     return false;
   }
   try {
-    await t.sendMail({ from: config.smtp.from, to, subject, text, html });
+    await t.sendMail({ from: config.smtp.from, to, subject, text, html, attachments });
     lastEmailError = null;
     return true;
   } catch (err) {
