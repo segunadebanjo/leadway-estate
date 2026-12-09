@@ -11,6 +11,7 @@ import { sendSms } from '../lib/messaging.js';
 import { config } from '../config.js';
 import { OVERRIDABLE, daysFromMask, displayState, entryState, maskFromDays, toMinutes } from '../services/passes.js';
 import { resolveMemberUnit, unitSelect } from '../services/units.js';
+import { memberSearch } from './residents.js';
 
 // Visitor gate passes. A resident issues a pass: one visit (a 6-digit code
 // valid for up to 72 hours) or recurring (set weekdays and hours, up to 90
@@ -251,6 +252,19 @@ router.get('/lookup', requireGate, async (req, res) => {
     people: people.map((p) => ({ name: p.name, relationship: p.relationship, phone: p.phone, host: p.user })),
     residents,
   });
+});
+
+// Who a walk-in is visiting: active members by name, ID, plot, street or phone.
+// Only what a guard needs to pick the host; no balances or contact details.
+router.get('/hosts', requireGate, async (req, res) => {
+  const q = parse(z.object({ q: z.string().trim().max(100).default('') }), req.query).q;
+  const rows = await prisma.user.findMany({
+    where: { role: memberRole, isActive: true, ...memberSearch(q) },
+    select: { id: true, membershipId: true, firstName: true, lastName: true, plotNumber: true, street: true, isActive: true },
+    orderBy: { membershipId: 'asc' },
+    take: 20,
+  });
+  res.json({ rows });
 });
 
 // Today's expected and on-site visitors, plus a searchable list of passes.

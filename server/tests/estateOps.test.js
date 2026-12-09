@@ -57,6 +57,20 @@ test('RBAC: each role reaches only its own workspace', async () => {
   assert.equal((await anon().get('/api/work-orders')).status, 401);
 });
 
+test('gate host search: security finds active members without money details; members and facility managers cannot', async () => {
+  const guard = await login(await createUser({ role: 'SECURITY' }));
+  const fm = await login(await createUser({ role: 'FACILITY_MANAGER' }));
+  await prisma.user.update({ where: { id: ctx.residents[1].id }, data: { isActive: false } });
+  const r = await guard.get('/api/visitors/hosts?q=Res');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.rows.map((x) => x.id), [ctx.residents[0].id], 'active members only');
+  assert.deepEqual(Object.keys(r.body.rows[0]).sort(), ['firstName', 'id', 'isActive', 'lastName', 'membershipId', 'plotNumber', 'street']);
+  assert.equal((await ctx.adminAgent.get('/api/visitors/hosts?q=Res')).status, 200);
+  assert.equal((await (await login(ctx.residents[0])).get('/api/visitors/hosts?q=Res')).status, 403);
+  assert.equal((await fm.get('/api/visitors/hosts?q=Res')).status, 403);
+  assert.equal((await anon().get('/api/visitors/hosts?q=Res')).status, 401);
+});
+
 test('RBAC: role and ids in the body are ignored; a role change is audited and signs the user out', async () => {
   await estate();
   const res = await login(ctx.residents[0]);

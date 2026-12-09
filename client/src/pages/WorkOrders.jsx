@@ -23,6 +23,7 @@ import {
   useFetch,
   useSubmit,
   useUrlState,
+  useCreateIntent,
 } from '../components/ui.jsx';
 import { date, dateTime, fullName, koboToInput, naira, toKobo } from '../format.js';
 import { unitName, useUnit } from '../unit.jsx';
@@ -38,6 +39,7 @@ export default function WorkOrders() {
   const meta = useFetch('/api/work-orders/meta');
   const list = useFetch(`/api/work-orders${qs({ status: f.status, priority: f.priority, category: f.category, assigneeId: f.assigneeId, vendorId: f.vendorId, q: f.q, sort: f.sort, page: f.page, pageSize: 25 })}`);
   const [creating, setCreating] = useState(false);
+  useCreateIntent(() => setCreating(true));
   const [vendors, setVendors] = useState(false);
   const [flash, setFlash] = useState('');
   const counts = list.data?.counts || {};

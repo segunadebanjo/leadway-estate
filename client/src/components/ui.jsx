@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { naira, humanize } from '../format.js';
 import { Icon } from './icons.jsx';
@@ -418,8 +418,8 @@ export function Tabs({ tabs, active, onChange }) {
   );
 }
 
-/** Search-as-you-type picker for residents (name, ID, plot, phone). */
-export function MemberPicker({ value, onChange, placeholder = 'Search name, LWE-ID, plot or phone…', autoFocus }) {
+/** Search-as-you-type picker for residents (name, ID, plot, phone). `source="gate"` uses the gate's host search, which security may call. */
+export function MemberPicker({ value, onChange, placeholder = 'Search name, LWE-ID, plot or phone…', autoFocus, source }) {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(false);
@@ -427,7 +427,7 @@ export function MemberPicker({ value, onChange, placeholder = 'Search name, LWE-
     if (value) return;
     const t = setTimeout(async () => {
       try {
-        setRows((await api.get(`/api/residents/lookup${qs({ q })}`)).rows);
+        setRows((await api.get(`${source === 'gate' ? '/api/visitors/hosts' : '/api/residents/lookup'}${qs({ q })}`)).rows);
       } catch {
         setRows([]);
       }
@@ -547,4 +547,18 @@ export function Listing({ state, cols = 4, rows = 6, children }) {
       </div>
     </>
   );
+}
+
+// The header's Create menu links to a page with `state: { create: true }`; the page
+// passes the function that opens its "new" form. The flag is cleared at once so a
+// refresh or Back doesn't open the form again.
+export function useCreateIntent(open) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!location.state?.create) return;
+    open();
+    navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 }
