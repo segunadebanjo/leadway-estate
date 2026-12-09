@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, qs } from '../../api.js';
 import { Icon } from '../../components/icons.jsx';
-import { Badge, Card, Drawer, Empty, ErrorNote, Field, Flash, Listing, Modal, PageHeader, Segmented, SubmitButton, Table, fieldErrors, useFetch, useSubmit, useUrlState } from '../../components/ui.jsx';
+import { Badge, Card, Drawer, Empty, ErrorNote, Field, Flash, Listing, Modal, PageHeader, Segmented, SubmitButton, Table, fieldErrors, useFetch, useSubmit, useUrlState, useCreateIntent } from '../../components/ui.jsx';
 import { dateTime } from '../../format.js';
 import { unitName, useUnit } from '../../unit.jsx';
 
@@ -12,6 +12,7 @@ export default function MyVisitors() {
   const [f, set] = useUrlState({ scope: 'live' });
   const list = useFetch(`/api/visitors/mine${qs({ scope: f.scope })}`);
   const [issuing, setIssuing] = useState(false);
+  useCreateIntent(() => setIssuing(true));
   const [show, setShow] = useState(null);
   const [flash, setFlash] = useState('');
   const cancel = async (p) => {

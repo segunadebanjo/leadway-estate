@@ -22,6 +22,7 @@ import {
   useFetch,
   useSubmit,
   useUrlState,
+  useCreateIntent,
 } from '../components/ui.jsx';
 import { dateTime, fullName } from '../format.js';
 import { unitName, useUnit } from '../unit.jsx';
@@ -36,6 +37,7 @@ export default function Incidents() {
   const [f, set] = useUrlState({ status: handler ? 'ACTIVE' : '', severity: '', category: '', q: '', sort: handler ? 'severity' : 'recent', page: 1, open: '' });
   const list = useFetch(`/api/security/incidents${qs({ status: f.status, severity: f.severity, category: f.category, q: f.q, sort: f.sort, page: f.page, pageSize: 25 })}`);
   const [reporting, setReporting] = useState(false);
+  useCreateIntent(() => setReporting(true));
   const [flash, setFlash] = useState('');
   const filtered = f.severity || f.category || f.q;
   return (

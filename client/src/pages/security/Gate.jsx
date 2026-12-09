@@ -22,6 +22,7 @@ import {
   useFetch,
   useSubmit,
   useUrlState,
+  useCreateIntent,
 } from '../../components/ui.jsx';
 import { dateTime, fullName } from '../../format.js';
 import { unitName } from '../../unit.jsx';
@@ -46,6 +47,7 @@ export default function Gate() {
   const [pass, setPass] = useState(null);
   const [flash, setFlash] = useState('');
   const [walkIn, setWalkIn] = useState(false);
+  useCreateIntent(() => setWalkIn(true));
   const list = useFetch(f.tab === 'visitors' ? `/api/visitors${qs({ scope: f.scope, kind: f.kind, q: f.q })}` : null);
   const log = useFetch(f.tab === 'log' ? `/api/visitors/gate-log${qs({ q: f.q, overrides: f.overrides, page: f.page, pageSize: 50 })}` : null);
   const changed = (p, msg) => {
@@ -311,7 +313,7 @@ function WalkIn({ onClose, onDone }) {
       <form onSubmit={run}>
         <ErrorNote error={error} />
         <Field label="Visitor's name"><input value={v.visitorName} onChange={set('visitorName')} maxLength={100} required autoFocus /></Field>
-        <Field label="Visiting"><MemberPicker value={host} onChange={setHost} /></Field>
+        <Field label="Visiting"><MemberPicker value={host} onChange={setHost} source="gate" /></Field>
         <Field label="Vehicle plate"><input value={v.vehiclePlate} onChange={set('vehiclePlate')} maxLength={20} /></Field>
         <Field label="How it was confirmed"><input value={v.note} onChange={set('note')} maxLength={300} required placeholder="e.g. Called Mrs Ade at 14:05, she confirmed" /></Field>
         <div className="actions"><SubmitButton busy={busy}>Log entry</SubmitButton><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button></div>

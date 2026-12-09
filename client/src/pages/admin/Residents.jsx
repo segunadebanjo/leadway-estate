@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, qs } from '../../api.js';
-import { Badge, Card, ErrorNote, Field, Loading, Modal, Money, PageHeader, Pager, SearchField, Table, downloadCsv, useDebounced, useFetch, useSubmit } from '../../components/ui.jsx';
+import { Badge, Card, ErrorNote, Field, Loading, Modal, Money, PageHeader, Pager, SearchField, Table, downloadCsv, useDebounced, useFetch, useSubmit, useCreateIntent } from '../../components/ui.jsx';
 import { ImportDialog, saveCsv } from '../../components/ImportDialog.jsx';
 import { humanize } from '../../format.js';
 
@@ -9,6 +9,7 @@ export default function Residents() {
   const navigate = useNavigate();
   const [f, setF] = useState({ q: '', status: 'active', occupancy: '', role: 'MEMBERS', owing: '', page: 1 });
   const [creating, setCreating] = useState(false);
+  useCreateIntent(() => setCreating(true));
   const [created, setCreated] = useState(null);
   const [importing, setImporting] = useState(false);
   const [dlError, setDlError] = useState(null);
