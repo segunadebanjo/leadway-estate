@@ -29,6 +29,7 @@ export default function ResidentDetail() {
   if (error) return <ErrorNote error={error} />;
   if (!data) return <Loading />;
   const { user: u, balance: b } = data;
+  const isMemberRole = ['RESIDENT', 'LANDLORD'].includes(u.role);
 
   const act = async (fn) => {
     setMsg(null);
@@ -52,15 +53,15 @@ export default function ResidentDetail() {
     <>
       <PageHeader
         title={`${u.firstName} ${u.lastName}`}
-        subtitle={<>{u.membershipId} · {humanize(u.role)}{u.role === 'RESIDENT' && ` · ${humanize(u.occupancyType)}`} · {[u.plotNumber && `Plot ${u.plotNumber}`, u.street].filter(Boolean).join(', ')} {!u.isActive && <Badge status="INACTIVE" label="Inactive" />}</>}
+        subtitle={<>{u.membershipId} · {humanize(u.role)}{isMemberRole && ` · ${humanize(u.occupancyType)}`} · {[u.plotNumber && `Plot ${u.plotNumber}`, u.street].filter(Boolean).join(', ')} {!u.isActive && <Badge status="INACTIVE" label="Inactive" />}</>}
         actions={
           <>
-            {u.role === 'RESIDENT' && u.isActive && <Link className="btn" to={`/admin/receive-payment?member=${u.id}`}>Receive payment</Link>}
+            {isMemberRole && u.isActive && <Link className="btn" to={`/admin/receive-payment?member=${u.id}`}>Receive payment</Link>}
             <button className="btn btn-ghost" onClick={() => setEditing(true)}>Edit</button>
             <button className="btn btn-ghost" onClick={resetPw}>Reset password</button>
-            {u.role === 'RESIDENT' && u.isActive && <button className="btn btn-ghost" onClick={() => setIssuing(true)}>Issue debit note</button>}
-            {u.role === 'RESIDENT' && <button className="btn btn-ghost" onClick={() => setAdjusting(true)}>Adjust credit</button>}
-            {u.role === 'RESIDENT' && b.outstanding > 0 && !plans.data?.rows.some((p) => p.status === 'ACTIVE') && <button className="btn btn-ghost" onClick={() => setPlanning(true)}>Payment plan</button>}
+            {isMemberRole && u.isActive && <button className="btn btn-ghost" onClick={() => setIssuing(true)}>Issue debit note</button>}
+            {isMemberRole && <button className="btn btn-ghost" onClick={() => setAdjusting(true)}>Adjust credit</button>}
+            {isMemberRole && b.outstanding > 0 && !plans.data?.rows.some((p) => p.status === 'ACTIVE') && <button className="btn btn-ghost" onClick={() => setPlanning(true)}>Payment plan</button>}
             <button className={`btn ${u.isActive ? 'btn-danger' : ''}`} onClick={toggleActive}>{u.isActive ? 'Deactivate' : 'Reactivate'}</button>
           </>
         }
@@ -82,7 +83,7 @@ export default function ResidentDetail() {
           {u.mustChangePassword && (<><dt>Sign-in</dt><dd><Badge status="PENDING" label="Has not set a password yet" /></dd></>)}
         </dl>
       </Card>
-      <Tabs active={tab} onChange={setTab} tabs={[{ key: 'invoices', label: `Invoices (${data.invoices.length})` }, { key: 'payments', label: `Payments (${data.payments.length})` }, ...(u.role === 'RESIDENT' ? [{ key: 'notes', label: `Debit notes (${notes.data?.rows.length ?? 0})` }] : []), { key: 'statement', label: 'Statement of account' }, { key: 'credit', label: 'Credit history' }, ...(u.role === 'RESIDENT' ? [{ key: 'plans', label: `Payment plans (${plans.data?.rows.length ?? 0})` }, { key: 'household', label: 'Household & vehicles' }] : [])]} />
+      <Tabs active={tab} onChange={setTab} tabs={[{ key: 'invoices', label: `Invoices (${data.invoices.length})` }, { key: 'payments', label: `Payments (${data.payments.length})` }, ...(isMemberRole ? [{ key: 'notes', label: `Debit notes (${notes.data?.rows.length ?? 0})` }] : []), { key: 'statement', label: 'Statement of account' }, { key: 'credit', label: 'Credit history' }, ...(isMemberRole ? [{ key: 'plans', label: `Payment plans (${plans.data?.rows.length ?? 0})` }, { key: 'household', label: 'Household & vehicles' }] : [])]} />
       {tab === 'plans' && <Card>{!plans.data ? <Loading /> : <PlanTable rows={plans.data.rows} hideMember onOpen={setOpenPlan} />}</Card>}
       {tab === 'household' && <HouseholdPanel userId={u.id} />}
       {tab === 'notes' && (

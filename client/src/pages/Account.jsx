@@ -25,7 +25,7 @@ export default function Account() {
             <dt>Membership ID</dt><dd><strong>{user.membershipId}</strong></dd>
             <dt>Email</dt><dd>{user.email}</dd>
             <dt>Role</dt><dd>{humanize(user.role)}</dd>
-            {user.role === 'RESIDENT' && (<><dt>Occupancy</dt><dd>{humanize(user.occupancyType)}</dd><dt>Address</dt><dd>{[user.plotNumber && `Plot ${user.plotNumber}`, user.street].filter(Boolean).join(', ') || '—'}</dd></>)}
+            {['RESIDENT', 'LANDLORD'].includes(user.role) && (<><dt>Occupancy</dt><dd>{humanize(user.occupancyType)}</dd><dt>Address</dt><dd>{[user.plotNumber && `Plot ${user.plotNumber}`, user.street].filter(Boolean).join(', ') || '—'}</dd></>)}
           </dl>
           <form onSubmit={run} style={{ marginTop: 18 }}>
             <ErrorNote error={error} />

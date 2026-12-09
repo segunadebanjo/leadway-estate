@@ -361,3 +361,17 @@ test('notices: target courts, count read receipts', async () => {
   assert.equal(receipts.body.read, 1);
   assert.equal(receipts.body.total, 2);
 });
+
+test('work orders: only the requester can close their own; the close is on the timeline', async () => {
+  const res = await login(ctx.residents[0]);
+  const other = await login(ctx.residents[1]);
+  const wo = (await res.post('/api/work-orders', { category: 'Water', title: 'Low pressure', description: 'Since Monday' })).body;
+  assert.equal((await other.post(`/api/work-orders/${wo.id}/close`, {})).status, 404, 'another member cannot close it');
+  const closed = await res.post(`/api/work-orders/${wo.id}/close`, { note: 'Fixed itself' });
+  assert.equal(closed.status, 200);
+  assert.equal(closed.body.status, 'CLOSED');
+  assert.equal((await res.post(`/api/work-orders/${wo.id}/close`, {})).status, 409);
+  const ev = await prisma.workOrderEvent.findFirst({ where: { requestId: wo.id, toStatus: 'CLOSED' } });
+  assert.equal(ev.fromStatus, 'OPEN');
+  assert.equal(ev.actorId, ctx.residents[0].id);
+});

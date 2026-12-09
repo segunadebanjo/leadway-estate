@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { prisma, transaction } from '../db.js';
 import { audit } from '../lib/audit.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { kobo, id, optionalText, pageQuery, paging, parse, text, z } from '../lib/validate.js';
 import { isMember } from '../lib/roles.js';
 import { requireAuth, requireFacility } from '../middleware/auth.js';
@@ -262,6 +262,22 @@ router.post('/:id/comments', requireAuth, async (req, res) => {
   const ev = await prisma.workOrderEvent.create({ data: { requestId: row.id, kind: 'comment', note, actorId: req.user.id } });
   await prisma.serviceRequest.update({ where: { id: rId }, data: { updatedAt: new Date() } });
   res.status(201).json(ev);
+});
+
+// The person who raised it may close it themselves (fixed, or no longer needed).
+router.post('/:id/close', requireAuth, async (req, res) => {
+  const rId = parse(id, req.params.id);
+  const { note } = parse(z.object({ note: optionalText(500) }), req.body ?? {});
+  const row = await transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw`SELECT id FROM "ServiceRequest" WHERE id = ${rId} AND "userId" = ${req.user.id} FOR UPDATE`;
+    if (!locked) throw notFound('Work order not found');
+    const before = await tx.serviceRequest.findUnique({ where: { id: rId } });
+    if (before.status === 'CLOSED') throw conflict('This work order is already closed');
+    const r = await tx.serviceRequest.update({ where: { id: rId }, data: { status: 'CLOSED', resolvedAt: before.resolvedAt ?? new Date() } });
+    await tx.workOrderEvent.create({ data: { requestId: rId, kind: 'status', fromStatus: before.status, toStatus: 'CLOSED', note: note ?? 'Closed by the requester', actorId: req.user.id } });
+    return r;
+  });
+  res.json(row);
 });
 
 // ---- Photos -------------------------------------------------------------------------

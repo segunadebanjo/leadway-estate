@@ -61,7 +61,7 @@ export default function Dashboard() {
           </div>
           <div className="stats">
             <Stat label="Active residents" value={d.residents.active} hint={`${d.residents.owners} owners · ${d.residents.tenants} tenants · ${d.residents.inactive} inactive`} />
-            <Stat label="Open requests" value={d.openRequests} tone={d.openRequests ? 'warn' : undefined} hint={<Link to="/admin/requests">View requests</Link>} />
+            <Stat label="Open requests" value={d.openRequests} tone={d.openRequests ? 'warn' : undefined} hint={<Link to="/work-orders">View work orders</Link>} />
             <Stat label="Visitors on site" value={d.visitorsOnSite} hint={<Link to="/gate">Gate log</Link>} />
             <Stat label="Low-stock items" value={d.lowStock} tone={d.lowStock ? 'warn' : undefined} hint={<Link to="/admin/assets">Assets</Link>} />
           </div>

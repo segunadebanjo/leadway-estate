@@ -7,7 +7,7 @@ import { humanize } from '../../format.js';
 
 export default function Residents() {
   const navigate = useNavigate();
-  const [f, setF] = useState({ q: '', status: 'active', occupancy: '', role: 'RESIDENT', owing: '', page: 1 });
+  const [f, setF] = useState({ q: '', status: 'active', occupancy: '', role: 'MEMBERS', owing: '', page: 1 });
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState(null);
   const [importing, setImporting] = useState(false);
@@ -29,7 +29,7 @@ export default function Residents() {
           <SearchField placeholder="Name, LWE-ID, plot, phone, email" value={f.q} onChange={(v) => setF({ ...f, q: v, page: 1 })} />
           <Field label="Status"><select value={f.status} onChange={set('status')}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option></select></Field>
           <Field label="Occupancy"><select value={f.occupancy} onChange={set('occupancy')}><option value="">All</option><option value="OWNER">Owners</option><option value="TENANT">Tenants</option></select></Field>
-          <Field label="Type"><select value={f.role} onChange={set('role')}><option value="RESIDENT">Residents</option><option value="ADMIN">Executives (admin)</option><option value="SECURITY">Security staff</option><option value="ALL">Everyone</option></select></Field>
+          <Field label="Type"><select value={f.role} onChange={set('role')}><option value="MEMBERS">Residents & landlords</option><option value="RESIDENT">Residents</option><option value="LANDLORD">Landlords</option><option value="ADMIN">Executives (admin)</option><option value="FACILITY_MANAGER">Facility managers</option><option value="SECURITY">Security staff</option><option value="ALL">Everyone</option></select></Field>
           <Field label="Balance"><select value={f.owing} onChange={set('owing')}><option value="">All</option><option value="true">Owing only</option></select></Field>
         </div>
         <ErrorNote error={error} />
@@ -109,7 +109,7 @@ export function MemberForm({ member, onClose, onSaved }) {
           <Field label="Moved in"><input type="date" value={v.moveInDate} onChange={set('moveInDate')} /></Field>
         </div>
         <Field label="Account type" hint="Residents are billed. Executives manage the app. Security staff only use the gate.">
-          <select value={v.role} onChange={set('role')}><option value="RESIDENT">Resident</option><option value="ADMIN">Executive (admin)</option><option value="SECURITY">Security staff</option></select>
+          <select value={v.role} onChange={set('role')}><option value="RESIDENT">Resident</option><option value="LANDLORD">Landlord (owns, may live elsewhere)</option><option value="ADMIN">Executive (admin)</option><option value="FACILITY_MANAGER">Facility manager</option><option value="SECURITY">Security staff</option></select>
         </Field>
         {!editing && <label className="check"><input type="checkbox" checked={v.sendEmail} onChange={set('sendEmail')} /> Email the sign-in details to the member</label>}
         {!editing && <p className="muted" style={{ fontSize: '.85rem' }}>A membership ID (LWE-…) is assigned automatically and cannot be changed. A resident is billed for the current month straight away.</p>}

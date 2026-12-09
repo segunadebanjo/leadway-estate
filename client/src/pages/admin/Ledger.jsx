@@ -162,12 +162,12 @@ function FeeTypes() {
 
 function FeeTypeForm({ fee, onClose, onSaved }) {
   const isNew = !fee.id;
-  const [v, setV] = useState({ name: fee.name || '', amount: fee.amount ? koboToInput(fee.amount) : '', frequency: fee.frequency || 'ONE_OFF', description: fee.description || '', isActive: fee.isActive ?? true });
+  const [v, setV] = useState({ name: fee.name || '', amount: fee.amount ? koboToInput(fee.amount) : '', frequency: fee.frequency || 'ONE_OFF', category: fee.category || 'DUES', description: fee.description || '', isActive: fee.isActive ?? true });
   const set = (k) => (e) => setV({ ...v, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const { busy, error, run, setError } = useSubmit(async () => {
     const amount = toKobo(v.amount);
     if (!amount) return setError(new Error('Enter a valid amount'));
-    const body = { name: v.name, amount, description: v.description || null, isActive: v.isActive };
+    const body = { name: v.name, amount, category: v.category, description: v.description || null, isActive: v.isActive };
     if (isNew) await api.post('/api/ledger/fee-types', { ...body, frequency: v.frequency });
     else await api.patch(`/api/ledger/fee-types/${fee.id}`, body);
     onSaved();
@@ -183,6 +183,11 @@ function FeeTypeForm({ fee, onClose, onSaved }) {
             <select value={v.frequency} onChange={set('frequency')} disabled={!isNew}><option value="ONE_OFF">One-off (assigned by hand)</option><option value="MONTHLY">Monthly (automatic)</option><option value="ANNUAL">Annual (automatic)</option></select>
           </Field>
         </div>
+        <Field label="Category" hint={['WATER', 'POWER'].includes(v.category) ? 'Metered: the amount is the price per unit, billed from Utility billing' : ''}>
+          <select value={v.category} onChange={set('category')}>
+            <option value="DUES">Service charge / dues</option><option value="SECURITY">Security levy</option><option value="WASTE">Waste</option><option value="WATER">Water (metered)</option><option value="POWER">Power (metered)</option><option value="AMENITY">Amenity</option><option value="OTHER">Other</option>
+          </select>
+        </Field>
         <Field label="Description"><input value={v.description} onChange={set('description')} /></Field>
         <label className="check"><input type="checkbox" checked={v.isActive} onChange={set('isActive')} /> Active</label>
         <button className="btn" disabled={busy}>Save</button>

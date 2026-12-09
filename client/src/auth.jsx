@@ -34,4 +34,5 @@ export function AuthProvider({ children }) {
 
 export const useAuth = () => useContext(AuthContext);
 
-export const homeFor = (user) => (user?.role === 'ADMIN' ? '/admin' : user?.role === 'SECURITY' ? '/gate' : '/');
+export const homeFor = (user) =>
+  user?.role === 'ADMIN' ? '/admin' : user?.role === 'SECURITY' ? '/gate' : user?.role === 'FACILITY_MANAGER' ? '/work-orders' : '/';
