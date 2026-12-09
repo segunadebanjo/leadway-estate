@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Badge, Card, ErrorNote, Field, Flash, Loading, Modal, Money, PageHeader, SearchField, Table, downloadCsv, useDebounced, useFetch, useSubmit } from '../components/ui.jsx';
-import { METHOD, date, dateTime, fullName, koboToInput, naira, toKobo, todayIso } from '../format.js';
+import { Badge, Card, EmailDocButton, ErrorNote, Field, Flash, Loading, Modal, Money, PageHeader, SearchField, Table, downloadCsv, useDebounced, useFetch, useSubmit } from '../components/ui.jsx';
+import { METHOD, date, dateTime, fullName, koboToInput, naira, toKobo, todayIso, plot } from '../format.js';
 import { PayModal } from './resident/Home.jsx';
 import { CorrectPaymentModal, ReverseBillModal } from '../components/Corrections.jsx';
 
@@ -280,6 +280,7 @@ export function DebitNoteView() {
     <>
       <div className="actions no-print" style={{ marginBottom: 14 }}>
         <button className="btn" onClick={() => window.print()}>Print / save as PDF</button>
+        {!voided && <EmailDocButton url={`/api/debit-notes/${n.id}/email`} email={n.user.email} forMember={admin} label="debit note" />}
         {!admin && !voided && n.balance > 0 && outstanding > 0 && (
           <button className="btn" onClick={() => setPaying({ max: outstanding, amount: Math.min(n.balance, outstanding) })}>Pay {naira(Math.min(n.balance, outstanding))} online</button>
         )}
@@ -305,7 +306,7 @@ export function DebitNoteView() {
           <dt>Billed to</dt>
           <dd>{fullName(n.user)} ({n.user.membershipId})</dd>
           <dt>Address</dt>
-          <dd>{[n.user.plotNumber && `Plot ${n.user.plotNumber}`, n.user.street].filter(Boolean).join(', ') || '—'}</dd>
+          <dd>{[n.user.plotNumber && plot(n.user.plotNumber), n.user.street].filter(Boolean).join(', ') || '—'}</dd>
           <dt>Date</dt>
           <dd>{date(n.issueDate)}</dd>
           <dt>Pay by</dt>

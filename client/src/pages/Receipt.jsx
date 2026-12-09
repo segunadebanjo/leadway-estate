@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CorrectPaymentModal } from '../components/Corrections.jsx';
 import { useAuth } from '../auth.jsx';
-import { ErrorNote, Loading, Money, useFetch } from '../components/ui.jsx';
-import { METHOD, dateTime, fullName, naira } from '../format.js';
+import { EmailDocButton, ErrorNote, Loading, Money, useFetch } from '../components/ui.jsx';
+import { METHOD, dateTime, fullName, naira, plot } from '../format.js';
 
 export default function Receipt() {
   const { id } = useParams();
@@ -20,6 +20,7 @@ export default function Receipt() {
         <button className="btn" onClick={() => window.print()}>
           Print / save as PDF
         </button>
+        {p.status === 'COMPLETED' && <EmailDocButton url={`/api/payments/${p.id}/email`} email={p.user.email} forMember={user.role === 'ADMIN'} label="receipt" />}
         {user.role === 'ADMIN' && p.status === 'COMPLETED' && <button className="btn btn-ghost" onClick={() => setFixing(true)}>Correct this payment</button>}
         <Link className="btn btn-ghost" to={user.role === 'ADMIN' ? `/admin/residents/${p.user.id}` : '/payments'}>
           Back
@@ -42,7 +43,7 @@ export default function Receipt() {
             {fullName(p.user)} ({p.user.membershipId})
           </dd>
           <dt>Address</dt>
-          <dd>{[p.user.plotNumber && `Plot ${p.user.plotNumber}`, p.user.street].filter(Boolean).join(', ') || '—'}</dd>
+          <dd>{[p.user.plotNumber && plot(p.user.plotNumber), p.user.street].filter(Boolean).join(', ') || '—'}</dd>
           <dt>Date</dt>
           <dd>{dateTime(p.paidAt)}</dd>
           <dt>Method</dt>

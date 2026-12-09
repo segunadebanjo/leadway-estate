@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { qs } from '../../api.js';
 import { Card, ErrorNote, Field, Loading, Money, PageHeader, Table, downloadCsv, useFetch } from '../../components/ui.jsx';
-import { date, naira } from '../../format.js';
+import { date, naira, plot } from '../../format.js';
 
 const balanceText = (b) => (b > 0 ? `${naira(b)} owed` : b < 0 ? `${naira(-b)} in credit` : 'Nil');
 
@@ -33,7 +33,7 @@ export function StatementView({ url, csvUrl, showMember }) {
     >
       <div className="print-only statement-head">
         <h2>Statement of account</h2>
-        <div><strong>{data.user.firstName} {data.user.lastName}</strong> ({data.user.membershipId}){data.user.plotNumber ? ` · Plot ${data.user.plotNumber}` : ''}{data.user.street ? `, ${data.user.street}` : ''}</div>
+        <div><strong>{data.user.firstName} {data.user.lastName}</strong> ({data.user.membershipId}){data.user.plotNumber ? ` · ${plot(data.user.plotNumber)}` : ''}{data.user.street ? `, ${data.user.street}` : ''}</div>
         <div className="muted">{data.from || data.to ? `${data.from ? date(data.from) : 'Start'} to ${data.to ? date(data.to) : 'today'}` : 'All dates'} · printed {date(new Date())}</div>
       </div>
       <p>Closing balance: <strong className={data.closing > 0 ? 'text-bad' : 'text-good'}>{balanceText(data.closing)}</strong></p>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth.jsx';
 import { Badge, Card, ErrorNote, Field, Flash, Loading, Modal, Money, PageHeader, Stat, Table, useFetch, useSubmit } from '../../components/ui.jsx';
-import { date, koboToInput, naira, toKobo, todayIso } from '../../format.js';
+import { date, koboToInput, naira, toKobo, todayIso, plot } from '../../format.js';
 import { payOnline } from './pay.js';
 
 export default function Home() {
@@ -21,7 +21,7 @@ export default function Home() {
     <>
       <PageHeader
         title={`Welcome, ${user.firstName}`}
-        subtitle={`${user.membershipId}${user.plotNumber ? ` · Plot ${user.plotNumber}` : ''}${user.street ? `, ${user.street}` : ''}`}
+        subtitle={`${user.membershipId}${user.plotNumber ? ` · ${plot(user.plotNumber)}` : ''}${user.street ? `, ${user.street}` : ''}`}
         actions={b?.outstanding > 0 && <button className="btn" onClick={() => setPaying({ max: b.outstanding })}>Pay {naira(b.outstanding)} now</button>}
       />
       <ErrorNote error={summary.error || invoices.error} />

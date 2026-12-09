@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { prisma, transaction } from '../db.js';
 import { audit } from '../lib/audit.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { dateOnly, todayIso } from '../lib/dates.js';
 import { parse, paging, pageQuery, z, id, kobo, text, optionalText, isoDate } from '../lib/validate.js';
 import { requireAdmin, requireResident, requireAuth } from '../middleware/auth.js';
 import { movePayment, paymentInclude, previewAllocation, recordPayment, reversePayment } from '../services/ledger.js';
-import { notifyPayment } from '../services/receipts.js';
+import { emailReceipt, notifyPayment } from '../services/receipts.js';
+import { releaseSlot, takeSlot } from '../lib/throttle.js';
 import { confirmOnlinePayment, initializeOnlinePayment } from '../services/onlinePayments.js';
 import { validSignature } from '../services/paystack.js';
 import { memberSearch } from './residents.js';
@@ -56,6 +57,23 @@ router.get('/:id', requireAuth, async (req, res) => {
   if (!payment) throw notFound('Receipt not found');
   if (req.user.role !== 'ADMIN' && payment.userId !== req.user.id) throw notFound('Receipt not found');
   res.json(payment);
+});
+
+// Send the e-receipt again to the member's email on file (never another address).
+router.post('/:id/email', requireAuth, async (req, res) => {
+  const paymentId = parse(id, req.params.id);
+  const payment = await prisma.payment.findUnique({ where: { id: paymentId }, select: { id: true, userId: true, receiptNo: true, status: true } });
+  if (!payment || (req.user.role !== 'ADMIN' && payment.userId !== req.user.id)) throw notFound('Receipt not found');
+  if (payment.status !== 'COMPLETED') throw conflict('This payment was reversed, so its receipt is not sent.');
+  const slot = `receipt:${paymentId}:${req.user.id}`;
+  if (!takeSlot(slot)) throw new HttpError(429, 'This receipt was just sent. Please wait a minute before sending it again.');
+  const r = await emailReceipt(paymentId);
+  if (!r.sent) {
+    releaseSlot(slot);
+    throw new HttpError(502, 'The email could not be sent. Check the email settings, or try again later.');
+  }
+  await audit(req, 'payment.email', 'Payment', paymentId, { receiptNo: payment.receiptNo, to: r.to });
+  res.json({ to: r.to });
 });
 
 // ---- Admin -----------------------------------------------------------------

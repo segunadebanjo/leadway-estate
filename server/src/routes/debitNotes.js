@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
-import { forbidden, notFound } from '../lib/errors.js';
+import { HttpError, conflict, forbidden, notFound } from '../lib/errors.js';
+import { releaseSlot, takeSlot } from '../lib/throttle.js';
 import { naira, sendCsv } from '../lib/csv.js';
 import { toIso } from '../lib/dates.js';
 import { id, isoDate, kobo, optionalText, parse, text, z } from '../lib/validate.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { getSetting, saveSetting } from '../services/settings.js';
-import { getNote, issueDebitNotes, noteInclude, previewDebitNotes, summarise, voidNote } from '../services/debitNotes.js';
+import { emailDebitNote, getNote, issueDebitNotes, noteInclude, previewDebitNotes, summarise, voidNote } from '../services/debitNotes.js';
 import { memberSearch } from './residents.js';
 import { isMember } from '../lib/roles.js';
 
@@ -105,6 +106,23 @@ router.get('/:id', requireAuth, async (req, res) => {
   const note = await getNote(parse(id, req.params.id));
   if (req.user.role !== 'ADMIN' && note.userId !== req.user.id) throw notFound('Debit note not found'); // never reveal another member's bill
   res.json(note);
+});
+
+// Send the note to the member's email on file (never another address). Admins, or the member for their own.
+router.post('/:id/email', requireAuth, async (req, res) => {
+  const noteId = parse(id, req.params.id);
+  const note = await prisma.debitNote.findUnique({ where: { id: noteId }, select: { id: true, userId: true, noteNo: true, status: true } });
+  if (!note || (req.user.role !== 'ADMIN' && note.userId !== req.user.id)) throw notFound('Debit note not found');
+  if (note.status === 'VOID') throw conflict('This debit note was cancelled, so it is not sent.');
+  const slot = `debit-note:${noteId}:${req.user.id}`;
+  if (!takeSlot(slot)) throw new HttpError(429, 'This debit note was just sent. Please wait a minute before sending it again.');
+  const r = await emailDebitNote(noteId);
+  if (!r.sent) {
+    releaseSlot(slot);
+    throw new HttpError(502, 'The email could not be sent. Check the email settings, or try again later.');
+  }
+  await audit(req, 'debit_note.email', 'DebitNote', noteId, { noteNo: note.noteNo, to: r.to });
+  res.json({ to: r.to });
 });
 
 router.post('/:id/void', requireAdmin, async (req, res) => {

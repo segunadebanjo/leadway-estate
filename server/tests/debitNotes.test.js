@@ -137,3 +137,26 @@ test('reverse a debit note: its lines are freed so it can be issued again, paid 
   assert.equal(one.body.notes[0].total, 6 * 1_000_000);
   await assertLedgerConsistent(assert);
 });
+
+test('a debit note can be emailed to its member by an admin or the member; not another member, not a cancelled note', async () => {
+  const ctx = await setup({ residents: 2 });
+  const f = await fees();
+  const [a, b] = ctx.residents;
+  const issued = await ctx.adminAgent.post('/api/debit-notes', body(f, { notify: false }));
+  const noteId = issued.body.notes.find((n) => n.id === a.id).noteId;
+  const before = outbox.email.length;
+  const r = await ctx.adminAgent.post(`/api/debit-notes/${noteId}/email`, {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.to, a.email);
+  assert.equal(outbox.email.length, before + 1);
+  assert.equal(outbox.email.at(-1).to, a.email);
+  assert.match(outbox.email.at(-1).subject, /DN-2027-/);
+  assert.match(outbox.email.at(-1).text, /₦145,000\.00/, 'shows the total');
+  assert.ok(await prisma.auditLog.findFirst({ where: { action: 'debit_note.email', entityId: String(noteId) } }), 'audited');
+  assert.equal((await (await login(a)).post(`/api/debit-notes/${noteId}/email`, {})).status, 200, 'the member can send their own');
+  assert.equal((await (await login(b)).post(`/api/debit-notes/${noteId}/email`, {})).status, 404);
+  assert.equal((await ctx.adminAgent.post(`/api/debit-notes/${noteId}/email`, {})).status, 429, 'not twice within a minute');
+  const bNote = issued.body.notes.find((n) => n.id === b.id).noteId;
+  await ctx.adminAgent.post(`/api/debit-notes/${bNote}/void`, { reason: 'Issued in error' });
+  assert.equal((await ctx.adminAgent.post(`/api/debit-notes/${bNote}/email`, {})).status, 409, 'a cancelled note is not sent');
+});
