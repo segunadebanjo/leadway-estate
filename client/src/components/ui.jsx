@@ -598,13 +598,13 @@ export function GreetingBanner({ name, context, badge, actions }) {
  * Sends a receipt or debit note to the member's email on file (the server picks the
  * address). `url` is the document's POST …/email endpoint; `email` is shown to confirm.
  */
-export function EmailDocButton({ url, email, forMember, label = 'document' }) {
+export function EmailDocButton({ url, body = {}, email, forMember, label = 'document' }) {
   const [state, setState] = useState({ busy: false, sent: null, error: null });
   const send = async () => {
     if (forMember && !confirm(`Email this ${label} to ${email}?`)) return;
     setState({ busy: true, sent: null, error: null });
     try {
-      const r = await api.post(url, {});
+      const r = await api.post(url, body);
       setState({ busy: false, sent: r.to, error: null });
     } catch (error) {
       setState({ busy: false, sent: null, error });

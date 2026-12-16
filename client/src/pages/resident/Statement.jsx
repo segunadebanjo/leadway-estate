@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { qs } from '../../api.js';
-import { Card, ErrorNote, Field, Loading, Money, PageHeader, Table, downloadCsv, useFetch } from '../../components/ui.jsx';
+import { Card, EmailDocButton, ErrorNote, Field, Loading, Money, PageHeader, Table, downloadCsv, useFetch } from '../../components/ui.jsx';
 import { date, naira, plot } from '../../format.js';
 
 const balanceText = (b) => (b > 0 ? `${naira(b)} owed` : b < 0 ? `${naira(-b)} in credit` : 'Nil');
@@ -17,7 +17,7 @@ function printStatement() {
   window.print();
 }
 
-export function StatementView({ url, csvUrl, showMember }) {
+export function StatementView({ url, csvUrl, showMember, emailUrl, emailBody, forMember }) {
   const { data, error } = useFetch(url);
   if (error) return <ErrorNote error={error} />;
   if (!data) return <Loading />;
@@ -29,6 +29,7 @@ export function StatementView({ url, csvUrl, showMember }) {
       actions={<>
         <button className="btn btn-ghost" onClick={printStatement}>Print / PDF</button>
         {csvUrl && <button className="btn btn-ghost" onClick={() => downloadCsv(csvUrl, 'statement.csv')}>CSV</button>}
+        {emailUrl && <EmailDocButton url={emailUrl} body={emailBody} email={data.user.email} forMember={forMember} label="statement" />}
       </>}
     >
       <div className="print-only statement-head">
@@ -61,7 +62,7 @@ export default function Statement() {
           <Field label="To"><input type="date" value={r.to} onChange={(e) => setR({ ...r, to: e.target.value })} /></Field>
         </div>
       </Card>
-      <StatementView url={`/api/me/statement${qs(r)}`} />
+      <StatementView url={`/api/me/statement${qs(r)}`} emailUrl="/api/me/statement/email" emailBody={{ from: r.from || null, to: r.to || null }} />
     </>
   );
 }

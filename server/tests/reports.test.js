@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertLedgerConsistent, invoiceFor, login, prisma, setup } from './helpers.js';
+import { anon, assertLedgerConsistent, invoiceFor, login, prisma, setup } from './helpers.js';
+import { outbox } from '../src/lib/messaging.js';
 import { bucketFor } from '../src/routes/reports.js';
 import { toCsv } from '../src/lib/csv.js';
 import { todayIso, addDays } from '../src/lib/dates.js';
@@ -70,6 +71,33 @@ test('member statement closing balance = outstanding − credit, for admin and t
   }
   const own = (await (await login(c)).get('/api/me/statement')).body;
   assert.equal(own.closing, -300_000, 'in credit');
+});
+
+test('statement can be emailed to the member on file, with its PDF: by an admin or the member themselves', async () => {
+  const before = outbox.email.length;
+  const r = await ctx.adminAgent.post('/api/reports/statement/email', { userId: a.id, from: addDays(today, -200), to: today });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.to, a.email);
+  assert.equal(outbox.email.length, before + 1);
+  const mail = outbox.email.at(-1);
+  assert.equal(mail.to, a.email, 'always the member on file');
+  assert.match(mail.subject, /Statement of account/);
+  const st = (await ctx.adminAgent.get(`/api/reports/statement?userId=${a.id}&from=${addDays(today, -200)}&to=${today}`)).body;
+  assert.ok(mail.text.includes('Closing balance: ') && mail.text.includes(st.closing > 0 ? 'owed' : st.closing < 0 ? 'in credit' : 'Nil'), 'closing balance in the email');
+  const [pdf] = mail.attachments;
+  assert.equal(pdf.filename, `Statement-${st.user.membershipId}-${today}.pdf`);
+  assert.equal(pdf.content.subarray(0, 5).toString(), '%PDF-', 'a real PDF');
+  assert.ok(await prisma.auditLog.findFirst({ where: { action: 'statement.email', entityId: String(a.id) } }), 'audited');
+  assert.equal((await ctx.adminAgent.post('/api/reports/statement/email', { userId: a.id, from: addDays(today, -200), to: today })).status, 429, 'not twice a minute');
+  assert.equal((await ctx.adminAgent.post('/api/reports/statement/email', { userId: a.id, from: today, to: addDays(today, -1) })).status, 400, 'start after end');
+  assert.equal((await ctx.adminAgent.post('/api/reports/statement/email', { userId: ctx.admin.id })).status, 404, 'members only');
+
+  const own = await login(b);
+  const m = await own.post('/api/me/statement/email', {});
+  assert.equal(m.status, 200, JSON.stringify(m.body));
+  assert.equal(outbox.email.at(-1).to, b.email, 'a member sends only their own');
+  assert.equal((await own.post('/api/reports/statement/email', { userId: a.id })).status, 403, 'not someone else');
+  assert.equal((await anon().post('/api/me/statement/email', {})).status, 401);
 });
 
 test('income & expenditure', async () => {

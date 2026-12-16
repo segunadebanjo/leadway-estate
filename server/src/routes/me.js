@@ -5,6 +5,7 @@ import { parse, z, id, text, isoDate } from '../lib/validate.js';
 import { requireAuth, requireResident } from '../middleware/auth.js';
 import { memberBalance, paymentInclude } from '../services/ledger.js';
 import { memberStatement } from './reports.js';
+import { sendStatementFor } from '../services/statements.js';
 import { planInclude, withProgress } from '../services/plans.js';
 
 // The signed-in member's own data. Every query is keyed on req.user.id.
@@ -42,6 +43,12 @@ router.get('/credits', requireResident, async (req, res) => {
 router.get('/statement', requireResident, async (req, res) => {
   const q = parse(z.object({ from: isoDate.optional(), to: isoDate.optional() }), req.query);
   res.json(await memberStatement(req.user.id, q.from, q.to));
+});
+
+// Email my statement (for the chosen period) to my own email on file.
+router.post('/statement/email', requireResident, async (req, res) => {
+  const b = parse(z.object({ from: isoDate.optional().nullable(), to: isoDate.optional().nullable() }), req.body ?? {});
+  res.json(await sendStatementFor(req, req.user.id, b.from || undefined, b.to || undefined));
 });
 
 // Residents may keep their own phone number current; everything else is managed by the office.

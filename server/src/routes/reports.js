@@ -289,6 +289,15 @@ router.get('/statement', async (req, res) => {
   res.json(st);
 });
 
+// Email a member's statement (for the chosen period) to their email on file. Members only.
+router.post('/statement/email', async (req, res) => {
+  const b = parse(z.object({ userId: id, from: isoDate.optional().nullable(), to: isoDate.optional().nullable() }), req.body ?? {});
+  const member = await prisma.user.findFirst({ where: { id: b.userId, role: memberRole }, select: { id: true } });
+  if (!member) throw notFound('Member not found');
+  const { sendStatementFor } = await import('../services/statements.js');
+  res.json(await sendStatementFor(req, b.userId, b.from || undefined, b.to || undefined));
+});
+
 // ---- Income & expenditure -------------------------------------------------------
 
 router.get('/income-expenditure', async (req, res) => {
