@@ -90,7 +90,9 @@ export async function confirmOnlinePayment(reference) {
       note,
       invoiceId,
     });
-    await db.onlinePayment.update({ where: { id: op.id }, data: { status: 'SUCCESS', paymentId: payment.id, failureNote: note } });
+    // What Paystack kept (kobo), so the books can show the bank charge.
+    const fee = Number(tx.fees);
+    await db.onlinePayment.update({ where: { id: op.id }, data: { status: 'SUCCESS', paymentId: payment.id, failureNote: note, fee: Number.isInteger(fee) && fee >= 0 ? fee : null } });
     return { status: 'success', paymentId: payment.id, alreadyApplied: false };
   });
   if (!result.alreadyApplied) await notifyPayment(result.paymentId);

@@ -9,7 +9,7 @@ const TABS = [
   { key: 'collections', label: 'Collections' },
   { key: 'outstanding', label: 'Outstanding & ageing' },
   { key: 'billing', label: 'Billing vs collection' },
-  { key: 'income', label: 'Income & expenditure' },
+  { key: 'income', label: 'Cash received & spent' },
   { key: 'statement', label: 'Member statement' },
   { key: 'assets', label: 'Assets register' },
   { key: 'members', label: 'Member register' },
@@ -173,7 +173,7 @@ function IncomeExpenditure() {
   const url = `/api/reports/income-expenditure${qs(r)}`;
   const { data, error } = useFetch(url);
   return (
-    <Card title="Income & expenditure" actions={<ReportActions csv={`${url}&format=csv`} name="income_expenditure.csv" />}>
+    <Card title="Cash received & spent" actions={<ReportActions csv={`${url}&format=csv`} name="income_expenditure.csv" />}>
       {filters}
       <ErrorNote error={error} />
       {!data ? <Loading /> : (
@@ -183,6 +183,7 @@ function IncomeExpenditure() {
             <Stat label="Expenditure" value={naira(data.totalExpenditure)} />
             <Stat label={data.surplus >= 0 ? 'Surplus' : 'Deficit'} value={naira(Math.abs(data.surplus))} tone={data.surplus >= 0 ? 'good' : 'bad'} />
           </div>
+          <p className="note">This is a cash view: money received for bills and money spent.{data.advancesReceived ? <> {naira(data.advancesReceived)} paid ahead of bills is held for members and not counted as income until it is used.</> : null} For income as billed, see <Link to="/accounts/income-expenditure">Accounts › Income &amp; expenditure</Link>.</p>
           <div className="grid grid-2">
             <div><h2 style={{ marginBottom: 8 }}>Income</h2><Table rows={data.income} rowKey="label" empty="No income." columns={[{ key: 'label', label: 'Source' }, { key: 'amount', label: 'Amount', align: 'right', render: (x) => <Money v={x.amount} /> }]} footer={<tr><td>Total</td><td className="right"><Money v={data.totalIncome} /></td></tr>} /></div>
             <div><h2 style={{ marginBottom: 8 }}>Expenditure</h2><Table rows={data.expenditure} rowKey="label" empty="No expenses recorded." columns={[{ key: 'label', label: 'Category' }, { key: 'amount', label: 'Amount', align: 'right', render: (x) => <Money v={x.amount} /> }]} footer={<tr><td>Total</td><td className="right"><Money v={data.totalExpenditure} /></td></tr>} /></div>

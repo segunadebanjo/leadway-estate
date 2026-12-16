@@ -156,7 +156,7 @@ router.post('/bookings/:id/cancel', requireAuth, async (req, res) => {
 router.post('/bookings/:id/deposit', requireFacility, async (req, res) => {
   const bId = parse(id, req.params.id);
   const body = parse(z.object({ status: z.enum(['REFUNDED', 'FORFEITED']), note: text(300) }), req.body);
-  const r = await prisma.amenityBooking.updateMany({ where: { id: bId, depositStatus: 'HELD' }, data: { depositStatus: body.status } });
+  const r = await prisma.amenityBooking.updateMany({ where: { id: bId, depositStatus: 'HELD' }, data: { depositStatus: body.status, depositSettledAt: new Date() } });
   if (!r.count) throw conflict('No deposit is being held for this booking');
   await audit(req, `booking.deposit_${body.status.toLowerCase()}`, 'AmenityBooking', bId, { note: body.note });
   res.json(await prisma.amenityBooking.findUnique({ where: { id: bId }, include: { amenity: true } }));

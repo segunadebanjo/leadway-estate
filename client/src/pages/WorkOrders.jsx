@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Icon } from '../components/icons.jsx';
@@ -147,7 +148,7 @@ export default function WorkOrders() {
           }}
         />
       )}
-      {f.open && <WorkOrderDrawer key={f.open} id={Number(f.open)} staff={staff} meta={meta.data} userId={user.id} onClose={() => set({ open: '', page: f.page })} onChanged={list.reload} />}
+      {f.open && <WorkOrderDrawer key={f.open} id={Number(f.open)} staff={staff} admin={user.role === 'ADMIN'} meta={meta.data} userId={user.id} onClose={() => set({ open: '', page: f.page })} onChanged={list.reload} />}
       {vendors && <VendorsModal onClose={() => (setVendors(false), meta.reload())} />}
       <Flash message={flash} onDone={() => setFlash('')} />
     </>
@@ -237,7 +238,7 @@ function NewWorkOrder({ categories, onClose, onDone }) {
   );
 }
 
-function WorkOrderDrawer({ id, staff, meta, userId, onClose, onChanged }) {
+function WorkOrderDrawer({ id, staff, admin, meta, userId, onClose, onChanged }) {
   const { data: r, error, reload } = useFetch(`/api/work-orders/${id}`);
   const refresh = () => (reload(), onChanged());
   return (
@@ -270,6 +271,7 @@ function WorkOrderDrawer({ id, staff, meta, userId, onClose, onChanged }) {
               </>
             )}
           </dl>
+          {admin && r.costActual > 0 && <RecordExpense r={r} onDone={refresh} />}
           <Photos r={r} canAdd={staff || r.userId === userId} onAdded={refresh} />
           {staff && meta && <StaffUpdate r={r} meta={meta} onSaved={refresh} />}
           <h3 className="section-title">Timeline</h3>
@@ -291,6 +293,22 @@ function WorkOrderDrawer({ id, staff, meta, userId, onClose, onChanged }) {
         </>
       )}
     </Drawer>
+  );
+}
+
+// The actual cost, once paid, becomes an expense in the accounts (once per work order).
+function RecordExpense({ r, onDone }) {
+  const { busy, error, run } = useSubmit(async () => {
+    await api.post(`/api/admin/expenses/from-work-order/${r.id}`, {});
+    onDone();
+  });
+  if (r.expense) return <p className="muted">Recorded as an expense of {naira(r.expense.amount)} on {date(r.expense.date)} (<Link to="/admin/expenses">Expenses</Link>).</p>;
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <ErrorNote error={error} />
+      <button type="button" className="btn btn-ghost" disabled={busy} onClick={run}>Record {naira(r.costActual)} as an expense</button>
+      <span className="muted"> Charged to Repairs &amp; Maintenance, paid from the main bank account, dated today. Change it in Expenses if needed.</span>
+    </div>
   );
 }
 

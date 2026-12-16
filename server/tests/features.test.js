@@ -141,6 +141,10 @@ test('expenses: CRUD with validation and audit', async () => {
   assert.equal((await ctx.adminAgent.patch(`/api/admin/expenses/${e.body.id}`, { amount: 46_000_000 })).body.amount, 46_000_000);
   const list = await ctx.adminAgent.get('/api/admin/expenses?from=2026-11-01&to=2026-11-30');
   assert.equal(list.body.totals.amount, 46_000_000);
-  assert.equal((await ctx.adminAgent.delete(`/api/admin/expenses/${e.body.id}`)).status, 200);
+  assert.equal((await ctx.adminAgent.delete(`/api/admin/expenses/${e.body.id}`)).status, 409, 'never deleted');
+  assert.equal((await ctx.adminAgent.post(`/api/admin/expenses/${e.body.id}/void`, {})).status, 400, 'a reason is required');
+  assert.equal((await ctx.adminAgent.post(`/api/admin/expenses/${e.body.id}/void`, { reason: 'Entered twice' })).status, 200);
+  assert.equal((await ctx.adminAgent.get('/api/admin/expenses?from=2026-11-01&to=2026-11-30')).body.totals.amount, 0, 'a cancelled expense is not counted');
+  assert.equal((await ctx.adminAgent.get('/api/admin/expenses?from=2026-11-01&to=2026-11-30&status=cancelled')).body.rows[0].voidReason, 'Entered twice');
   assert.equal(await prisma.auditLog.count({ where: { entity: 'Expense' } }), 3);
 });

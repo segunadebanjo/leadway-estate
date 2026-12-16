@@ -138,7 +138,7 @@ export async function cancelBooking(bookingId, { actorId, reason, ownerId = null
     }
     return tx.amenityBooking.update({
       where: { id: bookingId },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), decisionNote: reason, depositStatus: b.depositStatus === 'HELD' ? 'REFUNDED' : b.depositStatus },
+      data: { status: 'CANCELLED', cancelledAt: new Date(), decisionNote: reason, depositStatus: b.depositStatus === 'HELD' ? 'REFUNDED' : b.depositStatus, ...(b.depositStatus === 'HELD' ? { depositSettledAt: new Date() } : {}) },
       include: { amenity: true },
     });
   });

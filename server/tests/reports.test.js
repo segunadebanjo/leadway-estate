@@ -102,9 +102,11 @@ test('statement can be emailed to the member on file, with its PDF: by an admin 
 
 test('income & expenditure', async () => {
   const ie = (await ctx.adminAgent.get(`/api/reports/income-expenditure?from=${today}&to=${today}`)).body;
-  assert.equal(ie.totalIncome, 2_500_000);
+  // c's ₦3,000 paid ahead of bills is held for them, not income.
+  assert.equal(ie.totalIncome, 2_200_000);
+  assert.equal(ie.advancesReceived, 300_000);
   assert.equal(ie.totalExpenditure, 900_000);
-  assert.equal(ie.surplus, 1_600_000);
+  assert.equal(ie.surplus, 1_300_000);
 });
 
 test('billing vs collection covers the year', async () => {

@@ -4,11 +4,13 @@ import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/lib/auth.js';
 import { outbox } from '../src/lib/messaging.js';
 import { paystack } from '../src/services/paystack.js';
+import { ensureChart } from '../src/services/accounts/chart.js';
 
 export { prisma, outbox, paystack };
 export const app = createApp();
 
 const TABLES = [
+  'JournalLine', 'Journal', 'AccountingPeriod', 'Account',
   'GateLog', 'WorkOrderEvent', 'WorkOrderPhoto', 'Vendor', 'UtilityReading', 'AmenityBooking', 'Amenity', 'IncidentNote', 'Incident', 'ShiftHandover', 'EmergencyContact', 'Occupancy', 'Unit', 'Block',
   'Setting', 'ReminderLog', 'PaymentPlan', 'HouseholdMember', 'Vehicle', 'PollVote', 'PollOption', 'Poll', 'MeetingAttendance', 'Meeting',
   'AuditLog', 'Notification', 'Announcement', 'VisitorPass', 'ServiceRequest', 'Document', 'MaintenanceLog', 'StockMovement',
@@ -18,6 +20,7 @@ const TABLES = [
 export async function resetDb() {
   await prisma.$executeRawUnsafe(`TRUNCATE ${TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`);
   await prisma.$executeRawUnsafe(`ALTER SEQUENCE membership_id_seq RESTART WITH 1`);
+  await ensureChart();
   outbox.email.length = 0;
   outbox.sms.length = 0;
   await prisma.feeType.createMany({
