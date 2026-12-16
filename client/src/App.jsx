@@ -16,6 +16,14 @@ const ResidentDetail = lazy(() => import('./pages/admin/ResidentDetail.jsx'));
 const ReceivePayment = lazy(() => import('./pages/admin/ReceivePayment.jsx'));
 const Ledger = lazy(() => import('./pages/admin/Ledger.jsx'));
 const Expenses = lazy(() => import('./pages/admin/Expenses.jsx'));
+const accounts = () => import('./pages/admin/Accounts.jsx');
+const Journals = lazy(() => accounts().then((m) => ({ default: m.Journals })));
+const ChartOfAccounts = lazy(() => accounts().then((m) => ({ default: m.ChartOfAccounts })));
+const TrialBalance = lazy(() => accounts().then((m) => ({ default: m.TrialBalance })));
+const IncomeStatement = lazy(() => accounts().then((m) => ({ default: m.IncomeStatement })));
+const BalanceSheet = lazy(() => accounts().then((m) => ({ default: m.BalanceSheet })));
+const AccountLedger = lazy(() => accounts().then((m) => ({ default: m.AccountLedger })));
+const AccountsSetup = lazy(() => accounts().then((m) => ({ default: m.AccountsSetup })));
 const Assets = lazy(() => import('./pages/admin/Assets.jsx'));
 const Reports = lazy(() => import('./pages/admin/Reports.jsx'));
 const Broadcast = lazy(() => import('./pages/admin/Broadcast.jsx'));
@@ -61,10 +69,18 @@ const NAV = [
   { to: '/admin/debit-notes', label: 'Debit notes', icon: 'file', roles: ['ADMIN'] },
   { to: '/admin/utilities', label: 'Utility billing', icon: 'bolt', roles: ['ADMIN'] },
   { to: '/admin/ledger', label: 'Ledger', icon: 'list', roles: ['ADMIN'] },
-  { to: '/admin/expenses', label: 'Expenses', icon: 'receipt', roles: ['ADMIN'] },
   { to: '/admin/reminders', label: 'Reminders', icon: 'clock', roles: ['ADMIN'] },
   { to: '/admin/plans', label: 'Payment plans', icon: 'calendar', roles: ['ADMIN'] },
   { to: '/admin/reports', label: 'Reports', icon: 'chart', roles: ['ADMIN'] },
+  { section: 'Accounts', roles: ['ADMIN'] },
+  { to: '/admin/expenses', label: 'Expenses', icon: 'receipt', roles: ['ADMIN'] },
+  { to: '/accounts/journals', label: 'Journals', icon: 'list', roles: ['ADMIN'] },
+  { to: '/accounts/income-expenditure', label: 'Income & expenditure', icon: 'chart', roles: ['ADMIN'] },
+  { to: '/accounts/balance-sheet', label: 'Balance sheet', icon: 'file', roles: ['ADMIN'] },
+  { to: '/accounts/trial-balance', label: 'Trial balance', icon: 'list', roles: ['ADMIN'] },
+  { to: '/accounts/ledger', label: 'General ledger & cash book', short: 'Ledger', icon: 'wallet', roles: ['ADMIN'] },
+  { to: '/accounts/chart', label: 'Chart of accounts', icon: 'box', roles: ['ADMIN'] },
+  { to: '/accounts/months', label: 'Months & setup', icon: 'calendar', roles: ['ADMIN'] },
   { section: 'Estate', roles: ['ADMIN', 'FACILITY_MANAGER', ...M] },
   { to: '/units', label: 'Units & occupancy', icon: 'building', roles: STAFF },
   { to: '/work-orders', label: 'Work orders', short: 'Repairs', icon: 'wrench', count: 'work', roles: ['ADMIN', 'FACILITY_MANAGER', ...M], mobile: true },
@@ -628,6 +644,15 @@ export default function App() {
             <Route path="/admin/debit-notes" element={<DebitNotesAdmin />} />
             <Route path="/admin/expenses" element={<Expenses />} />
             <Route path="/admin/assets" element={<Assets />} />
+            <Route path="/accounts" element={<Navigate to="/accounts/journals" replace />} />
+            <Route path="/accounts/journals" element={<Journals />} />
+            <Route path="/accounts/chart" element={<ChartOfAccounts />} />
+            <Route path="/accounts/trial-balance" element={<TrialBalance />} />
+            <Route path="/accounts/income-expenditure" element={<IncomeStatement />} />
+            <Route path="/accounts/balance-sheet" element={<BalanceSheet />} />
+            <Route path="/accounts/ledger" element={<AccountLedger />} />
+            <Route path="/accounts/ledger/:id" element={<AccountLedger />} />
+            <Route path="/accounts/months" element={<AccountsSetup />} />
             <Route path="/admin/reports" element={<Reports />} />
             <Route path="/admin/broadcast" element={<Broadcast />} />
             <Route path="/admin/utilities" element={<Utilities />} />

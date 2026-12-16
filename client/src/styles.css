@@ -554,3 +554,20 @@ input[type='search'] { -webkit-appearance: none; appearance: none; }
 .days-pick label:has(input:checked) { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent-strong); font-weight: 600; }
 .days-pick label:has(input:focus-visible) { outline: 2px solid var(--accent-strong); }
 .scan-video { width: 100%; max-width: 360px; border-radius: var(--radius); background: #000; aspect-ratio: 1; object-fit: cover; }
+
+/* Accounts */
+.note { background: var(--info-bg); color: var(--info); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+.note.warn { background: var(--warn-bg); color: var(--warn); }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+.struck { text-decoration: line-through; opacity: .6; }
+.fin-table { width: 100%; border-collapse: collapse; }
+.fin-table td, .fin-table th { padding: 7px 8px; border-bottom: 1px solid var(--border, #e3e8e6); }
+.fin-table th { text-align: left; font-weight: 600; }
+.fin-table .num, .fin-table .right { text-align: right; white-space: nowrap; }
+.fin-table tr.section td { font-weight: 700; padding-top: 16px; border-bottom: 0; }
+.fin-table tr.total td { font-weight: 700; border-top: 2px solid currentColor; }
+.fin-table tr.grand td { font-weight: 700; border-top: 2px solid currentColor; border-bottom: 3px double currentColor; }
+.fin-table td.indent { padding-left: 22px; }
+.journal-lines td { vertical-align: top; }
+.journal-lines select, .journal-lines input { width: 100%; }
+.filters > .segmented { flex: 0 0 auto; align-self: end; }

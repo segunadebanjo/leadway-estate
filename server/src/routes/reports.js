@@ -309,11 +309,10 @@ router.get('/income-expenditure', async (req, res) => {
       select: { amount: true, invoice: { select: { feeType: { select: { name: true } } } } },
     }),
     prisma.creditEntry.aggregate({ where: { kind: 'OVERPAYMENT', payment: { ...CASH, paidAt: { gte: r.gte, lt: r.lt } } }, _sum: { amount: true } }),
-    prisma.expense.groupBy({ by: ['category'], where: { date: { gte: dateOnly(r.from), lte: dateOnly(r.to) } }, _sum: { amount: true } }),
+    prisma.expense.groupBy({ by: ['category'], where: { date: { gte: dateOnly(r.from), lte: dateOnly(r.to) }, voidedAt: null }, _sum: { amount: true } }),
   ]);
   const income = {};
   for (const a of allocations) income[a.invoice.feeType.name] = (income[a.invoice.feeType.name] || 0) + a.amount;
-  if (advances._sum.amount) income['Advance payments (account credit)'] = advances._sum.amount;
   const incomeRows = Object.entries(income).map(([label, amount]) => ({ label, amount })).sort((a, b) => b.amount - a.amount);
   const expenseRows = expenses.map((e) => ({ label: e.category, amount: e._sum.amount || 0 })).sort((a, b) => b.amount - a.amount);
   const totalIncome = incomeRows.reduce((s, x) => s + x.amount, 0);
@@ -332,7 +331,8 @@ router.get('/income-expenditure', async (req, res) => {
       { key: 'amount', label: 'Amount (NGN)', map: (x) => naira(x.amount) },
     ], rows);
   }
-  res.json({ from: r.from, to: r.to, income: incomeRows, expenditure: expenseRows, totalIncome, totalExpenditure, surplus: totalIncome - totalExpenditure });
+  // Money paid ahead of bills is held for the member (it pays later bills), so it is not income.
+  res.json({ from: r.from, to: r.to, income: incomeRows, expenditure: expenseRows, totalIncome, totalExpenditure, surplus: totalIncome - totalExpenditure, advancesReceived: advances._sum.amount || 0 });
 });
 
 // ---- Registers ---------------------------------------------------------------------

@@ -11,6 +11,10 @@ const DEFAULTS = {
     email: true,
     sms: false,
   },
+  // Accounts: records dated before goLiveDate are covered by the opening balances journal.
+  accounts: {
+    goLiveDate: '2026-01-01',
+  },
   // Remembered from the last time debit notes were issued.
   debitNotes: {
     annualFeeTypeId: null,

@@ -288,6 +288,7 @@ model OnlinePayment {
   status      OnlinePaymentStatus @default(PENDING)
   accessCode  String?
   paymentId   Int?                @unique
+  fee         Int? // kobo Paystack kept (from its verify response)
   failureNote String?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
@@ -295,16 +296,29 @@ model OnlinePayment {
 }
 
 model Expense {
-  id           Int      @id @default(autoincrement())
-  date         DateTime @db.Date
-  category     String
-  description  String
-  payee        String?
-  amount       Int // kobo
-  reference    String?
-  recordedById Int
-  createdAt    DateTime @default(now())
-  recordedBy   User     @relation(fields: [recordedById], references: [id])
+  id             Int       @id @default(autoincrement())
+  date           DateTime  @db.Date
+  category       String
+  description    String
+  payee          String?
+  amount         Int // kobo
+  reference      String?
+  recordedById   Int
+  createdAt      DateTime  @default(now())
+  recordedBy     User      @relation(fields: [recordedById], references: [id])
+  // Accounts: the expense account it is charged to and the bank/cash account it was paid from.
+  accountId      Int?
+  paidFromId     Int?
+  account        Account?  @relation("ExpenseAccount", fields: [accountId], references: [id])
+  paidFrom       Account?  @relation("ExpensePaidFrom", fields: [paidFromId], references: [id])
+  // Expenses are cancelled with a reason, never deleted.
+  voidedAt       DateTime?
+  voidReason     String?
+  voidedById     Int?
+  workOrderId    Int?      @unique // the work order whose actual cost this records
+  receiptName    String?
+  receiptMime    String?
+  receiptContent Bytes?
 
   @@index([date])
 }
@@ -886,28 +900,29 @@ enum DepositStatus {
 // Live (PENDING/APPROVED) bookings of one amenity can never overlap: an
 // exclusion constraint in the migration refuses it, even under concurrency.
 model AmenityBooking {
-  id            Int           @id @default(autoincrement())
-  amenityId     Int
-  userId        Int
-  unitId        Int?
-  startsAt      DateTime
-  endsAt        DateTime
-  status        BookingStatus @default(PENDING)
-  guests        Int?
-  purpose       String?
-  fee           Int           @default(0)
-  deposit       Int           @default(0)
-  depositStatus DepositStatus @default(NONE)
-  invoiceId     Int?          @unique
-  decidedById   Int?
-  decidedAt     DateTime?
-  decisionNote  String?
-  cancelledAt   DateTime?
-  createdAt     DateTime      @default(now())
-  amenity       Amenity       @relation(fields: [amenityId], references: [id])
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  unit          Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
-  invoice       Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  id               Int           @id @default(autoincrement())
+  amenityId        Int
+  userId           Int
+  unitId           Int?
+  startsAt         DateTime
+  endsAt           DateTime
+  status           BookingStatus @default(PENDING)
+  guests           Int?
+  purpose          String?
+  fee              Int           @default(0)
+  deposit          Int           @default(0)
+  depositStatus    DepositStatus @default(NONE)
+  depositSettledAt DateTime? // when the deposit was refunded or forfeited
+  invoiceId        Int?          @unique
+  decidedById      Int?
+  decidedAt        DateTime?
+  decisionNote     String?
+  cancelledAt      DateTime?
+  createdAt        DateTime      @default(now())
+  amenity          Amenity       @relation(fields: [amenityId], references: [id])
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit             Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  invoice          Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
   @@index([amenityId, startsAt])
   @@index([userId])
@@ -992,4 +1007,86 @@ model EmergencyContact {
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ---- Accounts (double-entry books) ------------------------------------------------
+// Journals are derived from the records (bills, payments, expenses, deposits) by
+// services/accounts/sync.js, plus manual journals. A posted journal never changes:
+// mistakes are put right with a reversing journal (enforced by database triggers).
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum JournalStatus {
+  DRAFT
+  POSTED
+}
+
+model Account {
+  id           Int           @id @default(autoincrement())
+  code         String        @unique
+  name         String
+  type         AccountType
+  key          String?       @unique // set on accounts the app creates (e.g. bank_main, members)
+  isBank       Boolean       @default(false) // money can be received into / paid from it
+  isActive     Boolean       @default(true)
+  description  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  lines        JournalLine[]
+  expenses     Expense[]     @relation("ExpenseAccount")
+  paidExpenses Expense[]     @relation("ExpensePaidFrom")
+}
+
+model Journal {
+  id           Int           @id @default(autoincrement())
+  journalNo    String?       @unique // JV-000123, given when posted
+  date         DateTime      @db.Date
+  memo         String
+  status       JournalStatus @default(DRAFT)
+  kind         String // auto, manual, opening, reversal
+  sourceType   String? // invoice, payment, expense, … for automatic journals
+  sourceId     String?
+  fingerprint  String?
+  liveKey      String?       @unique // "sourceType:sourceId" while this is the record's current posting
+  reversalOfId Int?          @unique
+  createdById  Int?
+  postedById   Int?
+  postedAt     DateTime?
+  createdAt    DateTime      @default(now())
+  reversalOf   Journal?      @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   Journal?      @relation("Reversal")
+  lines        JournalLine[]
+
+  @@index([date])
+  @@index([sourceType, sourceId])
+}
+
+model JournalLine {
+  id        Int     @id @default(autoincrement())
+  journalId Int
+  accountId Int
+  debit     Int     @default(0) // kobo
+  credit    Int     @default(0) // kobo
+  memo      String?
+  journal   Journal @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  account   Account @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@index([journalId])
+}
+
+model AccountingPeriod {
+  id         Int      @id @default(autoincrement())
+  year       Int
+  month      Int // 1-12
+  closedAt   DateTime @default(now())
+  closedById Int?
+
+  @@unique([year, month])
 }

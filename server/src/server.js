@@ -4,9 +4,12 @@ import { prisma } from './db.js';
 import { createApp } from './app.js';
 import { runBilling } from './services/billing.js';
 import { runAutomaticReminders } from './services/reminders.js';
+import { ensureChart } from './services/accounts/chart.js';
+import { syncLedger } from './services/accounts/sync.js';
 
 async function main() {
   await prisma.$connect();
+  await ensureChart();
   const app = createApp();
   const server = app.listen(config.port, () => console.log(`Leadway Estate API on http://localhost:${config.port}`));
 
@@ -23,6 +26,13 @@ async function main() {
       runAutomaticReminders()
         .then((r) => r && console.log(`[reminders] sent ${r.reminded}`))
         .catch((err) => console.error('[reminders]', err)), { timezone: config.timezone });
+  }
+
+  if (config.enableScheduler) {
+    // Keep the books up to date: shortly after start, then every 10 minutes.
+    const sync = () => syncLedger().catch((err) => console.error('[accounts]', err));
+    setTimeout(sync, 60_000);
+    cron.schedule('*/10 * * * *', sync, { timezone: config.timezone });
   }
 
   const shutdown = async () => {

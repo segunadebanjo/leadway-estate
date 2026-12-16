@@ -143,6 +143,8 @@ router.get('/:id', requireAuth, async (req, res) => {
     events: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { firstName: true, lastName: true, role: true } } } },
     photos: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
   });
+  // Admins see whether the actual cost is already recorded as an expense.
+  if (req.user.role === 'ADMIN') row.expense = await prisma.expense.findUnique({ where: { workOrderId: rId }, select: { id: true, amount: true, date: true } });
   // Residents do not see cost figures or vendor contact details.
   if (!isStaff(req.user)) {
     delete row.costEstimate;

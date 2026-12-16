@@ -19,6 +19,7 @@ import { router as documentRoutes } from './routes/documents.js';
 import { router as broadcastRoutes } from './routes/broadcasts.js';
 import { router as assetRoutes } from './routes/assets.js';
 import { router as reportRoutes } from './routes/reports.js';
+import { router as accountRoutes } from './routes/accounts.js';
 import { router as reminderRoutes } from './routes/reminders.js';
 import { router as planRoutes } from './routes/plans.js';
 import { router as debitNoteRoutes } from './routes/debitNotes.js';
@@ -94,6 +95,7 @@ export function createApp() {
   api.use('/broadcasts', requireAdmin, broadcastRoutes);
   api.use('/assets', requireAdmin, assetRoutes);
   api.use('/reports', requireAdmin, reportRoutes);
+  api.use('/accounts', requireAdmin, accountRoutes);
   api.use((_req, _res, next) => next(new HttpError(404, 'Not found')));
   app.use('/api', api);
 
