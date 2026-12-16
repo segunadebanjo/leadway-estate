@@ -131,7 +131,7 @@ export default function ResidentDetail() {
           ]} />
         </Card>
       )}
-      {tab === 'statement' && <StatementView url={`/api/reports/statement?userId=${u.id}`} csvUrl={`/api/reports/statement?userId=${u.id}&format=csv`} />}
+      {tab === 'statement' && <StatementView url={`/api/reports/statement?userId=${u.id}`} csvUrl={`/api/reports/statement?userId=${u.id}&format=csv`} {...(isMemberRole ? { emailUrl: '/api/reports/statement/email', emailBody: { userId: u.id }, forMember: true } : {})} />}
       {tab === 'credit' && (
         <Card>
           <Table rows={data.credits} empty="No credit movements." columns={[
