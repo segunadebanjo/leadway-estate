@@ -16,7 +16,7 @@ export function parse(schema, data) {
 }
 
 export const id = z.coerce.number().int().positive();
-export const kobo = z.number({ invalid_type_error: 'must be a number' }).int('must be whole kobo').positive('must be more than zero').max(MAX_AMOUNT, 'is too large');
+export const kobo = z.number({ error: 'must be a number' }).int('must be whole kobo').positive('must be more than zero').max(MAX_AMOUNT, 'is too large');
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)');
 export const optionalText = (max = 500) =>
   z

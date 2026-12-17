@@ -17,6 +17,7 @@ const USER_FIELDS = {
   mustChangePassword: true,
   creditBalance: true,
   tokenVersion: true,
+  mfaEnabledAt: true,
 };
 
 /**

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api.js';
+import { useAuth } from '../../auth.jsx';
 import { Badge, Card, ErrorNote, Field, Loading, Modal, Money, PageHeader, Stat, Table, Tabs, useFetch, useSubmit } from '../../components/ui.jsx';
 import { METHOD, date, dateTime, humanize, naira, toKobo, plot } from '../../format.js';
 import { CredentialsNote, MemberForm } from './Residents.jsx';
@@ -19,6 +20,8 @@ export default function ResidentDetail() {
   const [creds, setCreds] = useState(null);
   const [adjusting, setAdjusting] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [flash, setFlash] = useState(null);
+  const { user: me } = useAuth();
   const [planning, setPlanning] = useState(false);
   const [openPlan, setOpenPlan] = useState(null);
   const plans = useFetch(`/api/plans?status=ALL&userId=${id}`);
@@ -41,8 +44,13 @@ export default function ResidentDetail() {
     }
   };
   const resetPw = () => act(async () => {
-    const sendEmail = confirm(`Email the new temporary password to ${u.email}?\n\nOK = email it, Cancel = just show it to me.`);
+    const sendEmail = confirm(`Send ${u.firstName} a link to choose a new password?\n\nTheir current password stops working and they are signed out.\n\nOK = email the link to ${u.email}, Cancel = just show the link to me.`);
     setCreds(await api.post(`/api/residents/${u.id}/reset-password`, { sendEmail }));
+  });
+  const resetTwoStep = () => act(async () => {
+    if (!confirm(`Reset two-step sign-in for ${u.firstName}?\n\nDo this only when they have lost their phone and their recovery codes, and you have confirmed it is really them (in person or by phone). They will be signed out and set it up again.`)) return;
+    await api.post(`/api/residents/${u.id}/mfa-reset`);
+    setFlash('Two-step sign-in was reset. They have been emailed.');
   });
   const toggleActive = () => act(async () => {
     if (u.isActive && !confirm(`Deactivate ${u.firstName}? They will be signed out and no longer billed. Their history is kept.`)) return;
@@ -59,6 +67,7 @@ export default function ResidentDetail() {
             {isMemberRole && u.isActive && <Link className="btn" to={`/admin/receive-payment?member=${u.id}`}>Receive payment</Link>}
             <button className="btn btn-ghost" onClick={() => setEditing(true)}>Edit</button>
             <button className="btn btn-ghost" onClick={resetPw}>Reset password</button>
+            {u.mfaEnabledAt && u.id !== me?.id && <button className="btn btn-ghost" onClick={resetTwoStep}>Reset two-step sign-in</button>}
             {isMemberRole && u.isActive && <button className="btn btn-ghost" onClick={() => setIssuing(true)}>Issue debit note</button>}
             {isMemberRole && <button className="btn btn-ghost" onClick={() => setAdjusting(true)}>Adjust credit</button>}
             {isMemberRole && b.outstanding > 0 && !plans.data?.rows.some((p) => p.status === 'ACTIVE') && <button className="btn btn-ghost" onClick={() => setPlanning(true)}>Payment plan</button>}
@@ -67,6 +76,7 @@ export default function ResidentDetail() {
         }
       />
       <ErrorNote error={msg} />
+      {flash && <div className="alert alert-good">{flash}</div>}
       {creds && <CredentialsNote data={creds} onClose={() => setCreds(null)} />}
       <div className="stats">
         <Stat label="Outstanding" value={naira(b.outstanding)} tone={b.outstanding ? 'bad' : 'good'} hint={`${b.openInvoices} open invoice(s)`} />

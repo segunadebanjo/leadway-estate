@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { prisma, isUniqueViolation } from '../db.js';
 import { config } from '../config.js';
-import { hashPassword, temporaryPassword } from '../lib/auth.js';
+import { hashPassword, randomToken, sha256 } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { sendEmail } from '../lib/messaging.js';
@@ -31,6 +31,7 @@ const LIST_FIELDS = {
   mustChangePassword: true,
   creditBalance: true,
   createdAt: true,
+  mfaEnabledAt: true,
 };
 
 /** Search by name, email, phone, plot or membership ID ("LWE-0007", "0007" or "7"). */
@@ -120,24 +121,39 @@ const memberBody = z.object({
   moveInDate: isoDate.optional().nullable(),
 });
 
-async function issueTemporaryPassword(user, sendIt, reason) {
-  const password = temporaryPassword();
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { passwordHash: await hashPassword(password), mustChangePassword: true, tokenVersion: { increment: 1 } },
-  });
+// How long an invitation ("set your password") link works.
+export const INVITE_HOURS = 72;
+
+/**
+ * Sends (or returns) a one-time link for the person to choose their own password.
+ * No password is ever made up, shown to staff or emailed. Any password they had stops
+ * working, earlier links are retired, and they are signed out everywhere. When it is
+ * not emailed the link is returned once, for staff to pass on another way.
+ */
+async function issueInvite(user, sendIt, reason) {
+  const token = randomToken();
+  const expiresAt = new Date(Date.now() + INVITE_HOURS * 3600_000);
+  await prisma.$transaction([
+    prisma.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
+    prisma.passwordResetToken.create({ data: { userId: user.id, kind: 'invite', tokenHash: sha256(token), expiresAt } }),
+    prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await hashPassword(randomToken()), mustChangePassword: true, passwordSetAt: new Date(), tokenVersion: { increment: 1 } },
+    }),
+  ]);
+  const setupLink = `${config.appUrl}/reset-password?token=${token}&welcome=1`;
   let emailed = false;
   if (sendIt) {
     emailed = await sendEmail({
       to: user.email,
-      subject: `${config.estateName}: your sign-in details`,
-      text: `Dear ${user.firstName},\n\n${reason}\n\nSign in at ${config.appUrl}\nEmail: ${user.email}\nTemporary password: ${password}\n\nYou will be asked to choose your own password when you sign in.\n\n${config.estateName}`,
+      subject: `${config.estateName}: set your password`,
+      text: `Dear ${user.firstName},\n\n${reason}\n\nChoose your password with this link. It works once, within ${INVITE_HOURS} hours:\n${setupLink}\n\nThen sign in at ${config.appUrl} with your email (${user.email}).\n\nIf the link has expired, use "Forgot password" on the sign-in page.\n\n${config.estateName}`,
     });
   }
-  return { temporaryPassword: password, emailed };
+  return { emailed, expiresAt, setupLink: emailed ? null : setupLink };
 }
 
-/** Creates one member exactly as the Add member form does: temporary password, bill now. */
+/** Creates one member exactly as the Add member form does: invitation link, bill now. */
 async function createMember(req, body, sendIt) {
   let user;
   try {
@@ -152,7 +168,7 @@ async function createMember(req, body, sendIt) {
         occupancyType: body.occupancyType,
         role: body.role,
         moveInDate: body.moveInDate ? dateOnly(body.moveInDate) : null,
-        passwordHash: '!',
+        passwordHash: '!', // replaced by issueInvite: an unusable password until they choose one
       },
       select: LIST_FIELDS,
     });
@@ -160,7 +176,7 @@ async function createMember(req, body, sendIt) {
     if (isUniqueViolation(err, 'email')) throw conflict('A member with that email already exists');
     throw err;
   }
-  const creds = await issueTemporaryPassword(user, sendIt, `An account has been created for you on the ${config.estateName} residents' portal.`);
+  const creds = await issueInvite(user, sendIt, `An account has been created for you on the ${config.estateName} residents' portal.`);
   const invoicesCreated = isMember(user) ? await billMemberNow(user.id) : 0;
   await audit(req, 'member.create', 'User', user.id, { membershipId: user.membershipId, role: user.role });
   return { user, ...creds, invoicesCreated };
@@ -223,7 +239,7 @@ router.get('/import/template', async (_req, res) => {
       'Email is the member\'s sign-in name, so each member needs their own email address.',
       'Owner or tenant: write Owner or Tenant. Blank means Owner.',
       'Moved in: a date such as 15/03/2021 (day first). It can be left blank.',
-      'Each member gets a membership ID (LWE-...) and a temporary password automatically, and is billed for the current month straight away.',
+      'Each member gets a membership ID (LWE-...) and a one-time link to choose their password, and is billed for the current month straight away.',
       'Members whose email is already in the app are skipped, so uploading the same file twice does not create duplicates.',
       'You can also upload a CSV file, or your own spreadsheet as long as the first row has these column names.',
     ],
@@ -257,7 +273,7 @@ router.post('/import', sheetUpload, async (req, res) => {
     const { row, ...data } = r;
     try {
       const out = await createMember(req, data, opts.sendEmail === 'true');
-      created.push({ row, membershipId: out.user.membershipId, firstName: out.user.firstName, lastName: out.user.lastName, email: out.user.email, phone: out.user.phone, plotNumber: out.user.plotNumber, street: out.user.street, temporaryPassword: out.temporaryPassword, emailed: out.emailed, invoicesCreated: out.invoicesCreated });
+      created.push({ row, membershipId: out.user.membershipId, firstName: out.user.firstName, lastName: out.user.lastName, email: out.user.email, phone: out.user.phone, plotNumber: out.user.plotNumber, street: out.user.street, setupLink: out.setupLink, emailed: out.emailed, invoicesCreated: out.invoicesCreated });
     } catch (err) {
       if (err.status !== 409) throw err;
       skipped.push({ row, name: `${data.firstName} ${data.lastName}`, message: `${data.email} was added by someone else just now` });
@@ -316,9 +332,27 @@ router.post('/:id/reset-password', async (req, res) => {
   const body = parse(z.object({ sendEmail: z.boolean().default(false) }), req.body ?? {});
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw notFound('Member not found');
-  const creds = await issueTemporaryPassword(user, body.sendEmail, 'Your password has been reset by the estate office.');
+  const creds = await issueInvite(user, body.sendEmail, 'The estate office has asked you to choose a new password for your account.');
   await audit(req, 'member.reset_password', 'User', userId, { emailed: creds.emailed });
   res.json(creds);
+});
+
+// For someone who lost their phone and their recovery codes. Never one's own: another
+// admin (or the admin:reset-mfa script on the server) must do it.
+router.post('/:id/mfa-reset', async (req, res) => {
+  const userId = parse(id, req.params.id);
+  if (userId === req.user.id) throw badRequest('Another administrator must reset your own two-step sign-in');
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw notFound('Member not found');
+  if (!user.mfaEnabledAt && !user.mfaSecret) throw badRequest('Two-step sign-in is not set up for this person');
+  await prisma.user.update({ where: { id: userId }, data: { mfaEnabledAt: null, mfaSecret: null, mfaLastStep: null, mfaRecoveryHashes: [], tokenVersion: { increment: 1 } } });
+  await audit(req, 'member.mfa_reset', 'User', userId);
+  await sendEmail({
+    to: user.email,
+    subject: `${config.estateName}: two-step sign-in was reset`,
+    text: `Dear ${user.firstName},\n\nThe estate office has reset two-step sign-in on your account, and you have been signed out. ${user.role === 'ADMIN' ? 'You will be asked to set it up again' : 'You can set it up again from your Account page'} the next time you sign in.\n\nIf you did not ask for this, contact the estate office straight away.\n\n${config.estateName}`,
+  });
+  res.json({ ok: true });
 });
 
 router.post('/:id/credit-adjustment', async (req, res) => {

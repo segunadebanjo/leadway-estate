@@ -6,6 +6,7 @@ import { runBilling } from './services/billing.js';
 import { runAutomaticReminders } from './services/reminders.js';
 import { ensureChart } from './services/accounts/chart.js';
 import { syncLedger } from './services/accounts/sync.js';
+import { sealPending } from './services/auditChain.js';
 
 async function main() {
   await prisma.$connect();
@@ -34,6 +35,12 @@ async function main() {
     setTimeout(sync, 60_000);
     cron.schedule('*/10 * * * *', sync, { timezone: config.timezone });
   }
+
+  // Seal audit entries into the tamper-evident chain: at start, then every minute
+  // (entries written inside a transaction are sealed here).
+  const seal = () => sealPending().catch((err) => console.error('[audit]', err));
+  seal();
+  cron.schedule('* * * * *', seal, { timezone: config.timezone });
 
   const shutdown = async () => {
     server.close();

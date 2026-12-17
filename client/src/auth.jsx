@@ -19,10 +19,11 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(() => setUser(null));
   }, [refresh]);
 
+  // Returns { user } when signed in, or { mfa: 'verify' | 'setup' } when a second step is needed.
   const login = async (email, password) => {
-    const { user } = await api.post('/api/auth/login', { email, password });
-    setUser(user);
-    return user;
+    const out = await api.post('/api/auth/login', { email, password });
+    if (out.user) setUser(out.user);
+    return out;
   };
   const logout = async () => {
     await api.post('/api/auth/logout').catch(() => {});
