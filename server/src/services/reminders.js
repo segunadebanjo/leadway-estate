@@ -136,6 +136,6 @@ export async function runAutomaticReminders(now = new Date()) {
   if (new Date(Date.UTC(year, month - 1, day)).getUTCDay() !== Number(s.weekday)) return null;
   const due = dueForAutomatic(await listDebtors(), s, now);
   const r = await sendReminders(due, { email: s.email, sms: s.sms, automatic: true });
-  if (r.reminded) await prisma.auditLog.create({ data: { action: 'reminders.auto', entity: 'Reminder', details: r } });
+  if (r.reminded) await prisma.auditLog.create({ data: { action: 'reminders.auto', entity: 'Reminder', details: r, actorLabel: 'System (automatic reminders)' } });
   return r;
 }

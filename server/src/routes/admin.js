@@ -13,6 +13,7 @@ import { sendEmail } from '../lib/messaging.js';
 import { config } from '../config.js';
 import { removeSampleData, sampleDataSummary } from '../services/sampleData.js';
 import { memberRole } from '../lib/roles.js';
+import { sealPending, verifyChain } from '../services/auditChain.js';
 
 // Admin: dashboard, service requests, expenses, audit log.
 export const router = Router();
@@ -385,6 +386,12 @@ router.post('/sample-data/remove', async (req, res) => {
 });
 
 // ---- Audit log ---------------------------------------------------------------
+
+// Check the chain of seals: any entry changed, removed or reordered since it was written.
+router.get('/audit/verify', async (_req, res) => {
+  await sealPending();
+  res.json(await verifyChain());
+});
 
 router.get('/audit', async (req, res) => {
   const q = parse(pageQuery.extend({ entity: z.string().max(40).optional(), action: z.string().max(60).optional(), q: z.string().trim().max(100).optional() }), req.query);

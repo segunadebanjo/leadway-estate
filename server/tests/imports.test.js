@@ -1,7 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { createUser, login, prisma, setup } from './helpers.js';
+import { anon, createUser, login, prisma, setup } from './helpers.js';
 import { asDate, asKobo, asPhone, parseCsv } from '../src/lib/sheet.js';
 
 after(() => prisma.$disconnect());
@@ -73,13 +73,15 @@ test('members upload: check first, then add; bad rows reported, duplicates skipp
   const add = await upload(ctx.adminAgent, '/api/residents/import', buf, 'residents.xlsx', { dryRun: 'false' });
   assert.equal(add.status, 201, JSON.stringify(add.body));
   assert.deepEqual(add.body.created.map((c) => c.membershipId), ['LWE-0003', 'LWE-0004']);
-  assert.ok(add.body.created.every((c) => c.temporaryPassword && c.invoicesCreated >= 1));
+  assert.ok(add.body.created.every((c) => c.setupLink && c.invoicesCreated >= 1));
   const tunde = await prisma.user.findUnique({ where: { email: 'tunde@yahoo.com' } });
   assert.equal(tunde.mustChangePassword, true);
   assert.ok(await prisma.auditLog.findFirst({ where: { action: 'member.import' } }));
 
-  // The new member can sign in with the password from the list.
-  const agent = await login(tunde, add.body.created[1].temporaryPassword);
+  // The new member chooses a password with their link, then signs in.
+  const token = new URL(add.body.created[1].setupLink).searchParams.get('token');
+  assert.equal((await anon().post('/api/auth/reset-password', { token, newPassword: 'green palm close 42' })).status, 200);
+  const agent = await login(tunde, 'green palm close 42');
   assert.equal((await agent.get('/api/auth/me')).status, 200);
 
   // Uploading the same file again adds nobody.

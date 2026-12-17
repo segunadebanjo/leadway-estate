@@ -115,6 +115,14 @@ model User {
   mustChangePassword Boolean       @default(true)
   creditBalance      Int           @default(0) // kobo, cached sum of CreditEntry
   tokenVersion       Int           @default(0) // bump to sign the user out everywhere
+  passwordSetAt      DateTime      @default(now()) // a temporary password expires 72 hours after this
+  failedLogins       Int           @default(0) // wrong passwords or codes since the last success or lock
+  lockedUntil        DateTime? // sign-in refused until then (too many wrong attempts)
+  // Two-step sign-in (authenticator app). The secret is encrypted (lib/secretBox.js).
+  mfaSecret          String?
+  mfaEnabledAt       DateTime?
+  mfaLastStep        Int? // the last 30-second step accepted, so a code works once
+  mfaRecoveryHashes  String[]      @default([]) // SHA-256 of unused one-time recovery codes
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
@@ -133,6 +141,7 @@ model User {
   expenses         Expense[]
   auditLogs        AuditLog[]
   resetTokens      PasswordResetToken[]
+  knownDevices     KnownDevice[]
   reminders        ReminderLog[]
   paymentPlans     PaymentPlan[]
   household        HouseholdMember[]
@@ -159,10 +168,25 @@ model User {
   @@index([plotNumber])
 }
 
+/// A browser a user has signed in from (a random id in a long-lived cookie, stored hashed).
+model KnownDevice {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  deviceHash String
+  userAgent  String?
+  lastIp     String?
+  firstSeen  DateTime @default(now())
+  lastSeen   DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceHash])
+}
+
 model PasswordResetToken {
   id        Int       @id @default(autoincrement())
   userId    Int
   tokenHash String    @unique
+  kind      String    @default("reset") // reset (forgot password) or invite (set your first password)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
@@ -588,7 +612,12 @@ model AuditLog {
   details   Json?
   ip        String?
   createdAt DateTime @default(now())
-  actor     User?    @relation(fields: [actorId], references: [id])
+  // Tamper evidence (services/auditChain.js): who acted, as text, and the entry's place
+  // and HMAC in the chain. The database refuses any other change and any delete.
+  actorLabel String?
+  seq        Int?     @unique
+  rowHash    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
 
   @@index([createdAt])
   @@index([entity, entityId])

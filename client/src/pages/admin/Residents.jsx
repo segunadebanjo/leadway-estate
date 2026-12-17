@@ -62,12 +62,24 @@ export default function Residents() {
 }
 
 export function CredentialsNote({ data, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const until = data.expiresAt && new Date(data.expiresAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div className="alert alert-info" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start' }}>
-      <div>
+      <div style={{ minWidth: 0 }}>
         {data.user && <div><strong>{data.user.firstName} {data.user.lastName}</strong> – membership ID <strong>{data.user.membershipId}</strong>{data.invoicesCreated ? ` · ${data.invoicesCreated} invoice(s) raised for the current period` : ''}.</div>}
-        <div>Temporary password: <code style={{ fontSize: '1.05rem', fontWeight: 700 }}>{data.temporaryPassword}</code> {data.emailed ? '(also emailed)' : '(give it to the member; they must change it at first sign-in)'}</div>
-        <div className="muted" style={{ fontSize: '.85rem' }}>This password is shown only once.</div>
+        {data.emailed ? (
+          <div>A link to choose their password has been emailed. It works once, until {until}.</div>
+        ) : data.setupLink ? (
+          <>
+            <div>The email was not sent. Give the member this link privately (it works once, until {until}); they use it to choose their own password:</div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
+              <code style={{ wordBreak: 'break-all', fontSize: '.85rem' }}>{data.setupLink}</code>
+              <button className="btn btn-small" onClick={() => navigator.clipboard?.writeText(data.setupLink).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy link'}</button>
+            </div>
+            <div className="muted" style={{ fontSize: '.85rem' }}>Shown only now. Anyone with the link can set the password, so don't post it in a group chat.</div>
+          </>
+        ) : null}
       </div>
       <button className="btn btn-ghost btn-small" onClick={onClose}>Dismiss</button>
     </div>
@@ -112,7 +124,7 @@ export function MemberForm({ member, onClose, onSaved }) {
         <Field label="Account type" hint="Residents are billed. Executives manage the app. Security staff only use the gate.">
           <select value={v.role} onChange={set('role')}><option value="RESIDENT">Resident</option><option value="LANDLORD">Landlord (owns, may live elsewhere)</option><option value="ADMIN">Executive (admin)</option><option value="FACILITY_MANAGER">Facility manager</option><option value="SECURITY">Security staff</option></select>
         </Field>
-        {!editing && <label className="check"><input type="checkbox" checked={v.sendEmail} onChange={set('sendEmail')} /> Email the sign-in details to the member</label>}
+        {!editing && <label className="check"><input type="checkbox" checked={v.sendEmail} onChange={set('sendEmail')} /> Email the member a link to choose their password</label>}
         {!editing && <p className="muted" style={{ fontSize: '.85rem' }}>A membership ID (LWE-…) is assigned automatically and cannot be changed. A resident is billed for the current month straight away.</p>}
         <button className="btn" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create member'}</button>
       </form>
@@ -126,7 +138,7 @@ const SIGN_IN_COLUMNS = [
   { key: 'plot', label: 'Plot / street', map: (r) => [r.plotNumber, r.street].filter(Boolean).join(', ') },
   { key: 'phone', label: 'Phone' },
   { key: 'email', label: 'Email (sign-in)' },
-  { key: 'temporaryPassword', label: 'Temporary password' },
+  { key: 'setupLink', label: 'Set-password link (works once, 72 hours)', map: (r) => r.setupLink || (r.emailed ? 'Emailed' : '') },
 ];
 
 function ImportMembers({ onClose, onImported }) {
@@ -137,9 +149,9 @@ function ImportMembers({ onClose, onImported }) {
       templateUrl="/api/residents/import/template"
       templateName="members_upload_template.xlsx"
       uploadUrl="/api/residents/import"
-      intro="Add many residents at once from an Excel sheet. Each one gets a membership ID and a temporary password, and is billed for the current month, exactly as with Add member."
+      intro="Add many residents at once from an Excel sheet. Each one gets a membership ID and a one-time link to choose their password, and is billed for the current month, exactly as with Add member."
       options={{ sendEmail: false }}
-      renderOptions={(o, set) => <label className="check"><input type="checkbox" checked={o.sendEmail} onChange={(e) => set({ sendEmail: e.target.checked })} /> Email each member their sign-in details</label>}
+      renderOptions={(o, set) => <label className="check"><input type="checkbox" checked={o.sendEmail} onChange={(e) => set({ sendEmail: e.target.checked })} /> Email each member a link to choose their password</label>}
       columns={[
         { key: 'name', label: 'Name', render: (r) => `${r.firstName} ${r.lastName}` },
         { key: 'email', label: 'Email' },
@@ -151,7 +163,7 @@ function ImportMembers({ onClose, onImported }) {
       renderDone={(r) => r.created.length > 0 && (
         <>
           <div className="alert alert-warn">
-            <strong>Save the sign-in details now.</strong> The temporary passwords are shown only once. Download the list and give each member their password; they choose their own at first sign-in.
+            <strong>Save the sign-in details now.</strong> Links not emailed are shown only once. Download the list and give each member their own link privately; each works once, within 72 hours. After that, use Reset password on the member's page.
           </div>
           <button className="btn" style={{ marginBottom: 12 }} onClick={() => saveCsv(`new_members_sign_in_${new Date().toISOString().slice(0, 10)}.csv`, SIGN_IN_COLUMNS, r.created)}>Download sign-in details (Excel/CSV)</button>
           <div className="preview-scroll"><Table rows={r.created} rowKey="membershipId" columns={SIGN_IN_COLUMNS.map((c) => ({ ...c, render: c.map }))} /></div>

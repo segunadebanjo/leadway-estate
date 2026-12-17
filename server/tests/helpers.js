@@ -2,6 +2,8 @@ import request from 'supertest';
 import { prisma } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/lib/auth.js';
+import { seal } from '../src/lib/secretBox.js';
+import { codeFor, stepAt } from '../src/lib/totp.js';
 import { outbox } from '../src/lib/messaging.js';
 import { paystack } from '../src/services/paystack.js';
 import { ensureChart } from '../src/services/accounts/chart.js';
@@ -14,7 +16,7 @@ const TABLES = [
   'GateLog', 'WorkOrderEvent', 'WorkOrderPhoto', 'Vendor', 'UtilityReading', 'AmenityBooking', 'Amenity', 'IncidentNote', 'Incident', 'ShiftHandover', 'EmergencyContact', 'Occupancy', 'Unit', 'Block',
   'Setting', 'ReminderLog', 'PaymentPlan', 'HouseholdMember', 'Vehicle', 'PollVote', 'PollOption', 'Poll', 'MeetingAttendance', 'Meeting',
   'AuditLog', 'Notification', 'Announcement', 'VisitorPass', 'ServiceRequest', 'Document', 'MaintenanceLog', 'StockMovement',
-  'BillAdjustment', 'DebitNote', 'Asset', 'Expense', 'OnlinePayment', 'CreditEntry', 'PaymentAllocation', 'Payment', 'Invoice', 'FeeType', 'PasswordResetToken', 'User',
+  'BillAdjustment', 'DebitNote', 'Asset', 'Expense', 'OnlinePayment', 'CreditEntry', 'PaymentAllocation', 'Payment', 'Invoice', 'FeeType', 'PasswordResetToken', 'KnownDevice', 'User',
 ];
 
 export async function resetDb() {
@@ -34,19 +36,29 @@ export async function resetDb() {
 export const PASSWORD = 'Passw0rd-123';
 let hashed;
 
+// Authenticator secret given to test admins (two-step sign-in is required for them).
+export const MFA_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+export const mfaCode = (secret = MFA_SECRET, step = stepAt()) => codeFor(secret, step);
+
 export async function createUser(over = {}) {
   hashed ??= await hashPassword(PASSWORD);
   const n = Math.random().toString(36).slice(2, 8);
+  const mfa = (over.role ?? 'RESIDENT') === 'ADMIN' && !('mfaEnabledAt' in over) ? { mfaSecret: seal(MFA_SECRET), mfaEnabledAt: new Date() } : {};
   return prisma.user.create({
-    data: { email: `u${n}@example.com`, firstName: 'Test', lastName: `User${n}`, passwordHash: hashed, mustChangePassword: false, role: 'RESIDENT', ...over },
+    data: { email: `u${n}@example.com`, firstName: 'Test', lastName: `User${n}`, passwordHash: hashed, mustChangePassword: false, role: 'RESIDENT', ...mfa, ...over },
   });
 }
 
 /** A supertest agent signed in as `user`, sending the CSRF header. */
 export async function login(user, password = PASSWORD) {
   const agent = request.agent(app);
-  const res = await agent.post('/api/auth/login').set('X-Requested-With', 'fetch').send({ email: user.email, password });
-  if (res.status !== 200) throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
+  let res = await agent.post('/api/auth/login').set('X-Requested-With', 'fetch').send({ email: user.email, password });
+  if (res.status === 200 && res.body.mfa === 'verify') {
+    // A code is accepted once; let tests sign the same admin in several times.
+    await prisma.user.update({ where: { id: user.id }, data: { mfaLastStep: null } });
+    res = await agent.post('/api/auth/login/mfa').set('X-Requested-With', 'fetch').send({ code: mfaCode() });
+  }
+  if (res.status !== 200 || !res.body.user) throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
   return wrap(agent);
 }
 
