@@ -1,16 +1,20 @@
 import { prisma } from '../db.js';
-import { hmac } from '../lib/secretBox.js';
+import { hmac, hmacAll } from '../lib/secretBox.js';
 
 // Tamper evidence for the audit log. Entries are written without a seal; this seals
 // them in order, giving each a place in the chain (seq) and an HMAC over its content
 // and the previous entry's HMAC. The database refuses any change to an entry after
 // that (and any delete), and verifyChain() finds an entry edited, removed or
 // reordered behind the database's back (by someone with direct database access).
-// The key is the app's, not the database's (lib/secretBox.js), so a copy of the
+// The key is the app's, not the database's (lib/secretBox.js; entries sealed before
+// DATA_ENCRYPTION_KEY was set are checked with the earlier JWT_SECRET-based key), so a copy of the
 // database alone cannot be re-sealed after editing it.
 
 const fields = (r) => JSON.stringify([r.id, r.action, r.entity, r.entityId, r.details ?? null, r.ip, new Date(r.createdAt).toISOString(), r.actorLabel]);
-const hashOf = (prev, r) => hmac('audit', `${prev}|${r.seq}|${fields(r)}`);
+const sealText = (prev, r) => `${prev}|${r.seq}|${fields(r)}`;
+const hashOf = (prev, r) => hmac('audit', sealText(prev, r));
+// Entries sealed before DATA_ENCRYPTION_KEY was set used the earlier key; both are accepted.
+const sealMatches = (prev, r) => hmacAll('audit', sealText(prev, r)).includes(r.rowHash);
 const START = 'start';
 
 let running = null;
@@ -56,7 +60,7 @@ export async function verifyChain() {
     if (!rows.length) break;
     for (const r of rows) {
       if (r.seq !== expected) return { ok: false, checked, unsealed: await unsealed(), problem: { seq: expected, reason: `Entry ${expected} in the chain is missing (removed).` } };
-      if (hashOf(prev, r) !== r.rowHash) return { ok: false, checked, unsealed: await unsealed(), problem: { seq: r.seq, id: r.id, at: r.createdAt, action: r.action, reason: `Entry ${r.seq} (${r.action}) does not match its seal: it was changed, or an earlier entry was.` } };
+      if (!sealMatches(prev, r)) return { ok: false, checked, unsealed: await unsealed(), problem: { seq: r.seq, id: r.id, at: r.createdAt, action: r.action, reason: `Entry ${r.seq} (${r.action}) does not match its seal: it was changed, or an earlier entry was.` } };
       prev = r.rowHash;
       expected++;
       checked++;
