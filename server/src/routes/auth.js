@@ -18,7 +18,7 @@ import {
 import { HttpError, badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { sendEmail } from '../lib/messaging.js';
 import { audit } from '../lib/audit.js';
-import { hmac, open, seal, subkey } from '../lib/secretBox.js';
+import { hmac, hmacAll, open, seal, subkey } from '../lib/secretBox.js';
 import { matchStep, newSecret, normaliseRecovery, otpauthUrl, recoveryCodes } from '../lib/totp.js';
 import { parse, z, email } from '../lib/validate.js';
 
@@ -95,7 +95,8 @@ async function finishSignIn(req, res, user, extra = {}) {
   res.cookie(DEVICE_COOKIE, deviceId, deviceCookieOptions());
   const deviceHash = hmac('device', `${user.id}:${deviceId}`);
   const userAgent = String(req.get('user-agent') || '').slice(0, 300) || null;
-  const known = await prisma.knownDevice.findUnique({ where: { userId_deviceHash: { userId: user.id, deviceHash } } });
+  // Also look under the earlier key, so a key change doesn't make every device "new".
+  const known = await prisma.knownDevice.findFirst({ where: { userId: user.id, deviceHash: { in: hmacAll('device', `${user.id}:${deviceId}`) } } });
   let newDevice = false;
   if (known) {
     await prisma.knownDevice.update({ where: { id: known.id }, data: { lastSeen: new Date(), lastIp: req.ip, userAgent } });

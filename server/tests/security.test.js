@@ -244,3 +244,32 @@ test('residents cannot check the audit chain', async () => {
   assert.equal((await (await login(u)).get('/api/admin/audit/verify')).status, 403);
   assert.ok(MFA_SECRET);
 });
+
+test('setting DATA_ENCRYPTION_KEY later keeps older seals, codes and devices working', async () => {
+  const saved = process.env.DATA_ENCRYPTION_KEY;
+  delete process.env.DATA_ENCRYPTION_KEY;
+  try {
+    // Before the key is set: an admin signs in (sealed under the JWT_SECRET-based key).
+    const admin = await createUser({ role: 'ADMIN' });
+    const first = await login(admin);
+    await sealPending();
+    const before = outbox.email.length;
+
+    process.env.DATA_ENCRYPTION_KEY = 'a-long-random-test-key-0123456789abcdefghijklmnop';
+    // Their authenticator secret (stored under the old key) still opens; their browser is still known.
+    await prisma.user.update({ where: { id: admin.id }, data: { mfaLastStep: null } });
+    const again = await first.raw.post('/api/auth/login').set('X-Requested-With', 'fetch').send({ email: admin.email, password: PASSWORD });
+    assert.equal(again.body.mfa, 'verify');
+    assert.equal((await first.raw.post('/api/auth/login/mfa').set('X-Requested-With', 'fetch').send({ code: mfaCode() })).status, 200);
+    assert.equal(outbox.email.length, before, 'no "new device" email after the key change');
+
+    // Old and new entries both check out, and new ones use the new key.
+    await sealPending();
+    const check = await verifyChain();
+    assert.equal(check.ok, true, JSON.stringify(check.problem));
+    assert.ok(check.checked >= 2);
+  } finally {
+    if (saved === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+    else process.env.DATA_ENCRYPTION_KEY = saved;
+  }
+});
